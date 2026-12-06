@@ -1,0 +1,75 @@
+# Local, self-contained stack: Postgres + web + worker.
+#   cp .env.example .env && docker compose up --build
+# The worker mounts the same storage volume as the web app so local file
+# storage works across both containers.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: horrify
+      POSTGRES_PASSWORD: horrify
+      POSTGRES_DB: horrify
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U horrify -d horrify"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    ports:
+      - "5432:5432"
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://horrify:horrify@db:5432/horrify
+      APP_URL: http://localhost:3000
+      NODE_ENV: production
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: /data/storage
+      TTS_PROVIDER: ${TTS_PROVIDER:-local-preview}
+      IMAGE_PROVIDER: ${IMAGE_PROVIDER:-placeholder}
+      LLM_PROVIDER: ${LLM_PROVIDER:-local}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+    volumes:
+      - media:/data/storage
+    ports:
+      - "3000:3000"
+
+  migrate:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://horrify:horrify@db:5432/horrify
+    command: ["node", "scripts/migrate.mjs"]
+    restart: "no"
+
+  worker:
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://horrify:horrify@db:5432/horrify
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: /data/storage
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      TTS_PROVIDER: ${TTS_PROVIDER:-local-preview}
+      IMAGE_PROVIDER: ${IMAGE_PROVIDER:-placeholder}
+    volumes:
+      - media:/data/storage
+
+volumes:
+  pgdata:
+  media:
