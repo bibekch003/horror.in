@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HORRIFY AI — studio</title>
+<meta name="description" content="Write, narrate, storyboard and render a horror production entirely in your browser. No server, no account, no upload." />
+<meta name="theme-color" content="#0A0B0D" />
+<style>
+  :root{
+    --ink:#0A0B0D; --ink-soft:#0E1013; --panel:#121417; --panel-raised:#171A1E; --panel-sunken:#0D0F12;
+    --line:#24272C; --line-strong:#33373E; --content:#E9E7E4; --muted:#9CA0A6; --faint:#6B7078;
+    --ember:#C2453D; --ember-bright:#E05B4F; --forest-pale:#8FB5A6; --warning:#C9A227; --danger:#C2453D;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ink);color:var(--content);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.2}
+  p{margin:0}
+  button{font-family:inherit}
+  .wrap{max-width:1320px;margin:0 auto;padding:0 18px}
+  .label{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:600}
+
+  header{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:40;background:rgba(10,11,13,.92);backdrop-filter:blur(10px)}
+  .nav{display:flex;align-items:center;gap:10px;height:54px}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+  .mark{width:25px;height:25px;border-radius:6px;display:grid;place-items:center;background:rgba(194,69,61,.14);color:var(--ember-bright);font-size:12px;box-shadow:inset 0 0 0 1px rgba(194,69,61,.3)}
+  .brand i{font-style:normal;color:var(--ember)}
+  .nav .right{margin-left:auto;display:flex;gap:6px;align-items:center}
+  .nav .right a{font-size:12px;color:var(--muted);padding:6px 9px;border-radius:7px}
+  .nav .right a:hover{color:var(--content);background:var(--panel-raised)}
+
+  .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;padding:16px 0 56px;align-items:start}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+  .panel-head{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .panel-head h2{font-size:13px;font-weight:600}
+  .panel-body{padding:14px}
+
+  label.f{display:block;margin-bottom:11px}
+  label.f > span{display:block;font-size:11.5px;color:var(--content);margin-bottom:4px;font-weight:500}
+  input[type=text],select,textarea{width:100%;background:var(--panel-sunken);border:1px solid var(--line);border-radius:7px;color:var(--content);font-family:inherit;font-size:12.5px;padding:7px 9px;outline:none}
+  input[type=text]:focus,select:focus,textarea:focus{border-color:var(--line-strong);box-shadow:0 0 0 1px rgba(194,69,61,.4)}
+  textarea{resize:vertical;line-height:1.5}
+  input[type=range]{width:100%;accent-color:var(--ember);margin-top:5px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hint{font-size:10.5px;color:var(--faint);margin-top:3px;line-height:1.5}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border-radius:8px;font-size:12.5px;font-weight:550;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn-primary{background:var(--ember);color:#fff;width:100%}
+  .btn-primary:hover:not(:disabled){background:var(--ember-bright)}
+  .btn-ghost{background:transparent;border-color:var(--line-strong);color:var(--content)}
+  .btn-ghost:hover:not(:disabled){background:var(--panel-raised)}
+  .btn-sm{height:28px;font-size:11.5px;padding:0 9px}
+
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);padding:0 6px;overflow-x:auto}
+  .tab{border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:550;padding:11px 12px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap}
+  .tab.on{color:var(--content);border-bottom-color:var(--ember)}
+  .tab:disabled{opacity:.4;cursor:not-allowed}
+
+  .pane{padding:16px;min-height:420px}
+  .pane[hidden]{display:none}
+
+  .story h3{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ember-bright);margin:18px 0 7px}
+  .story h3:first-child{margin-top:0}
+  .story p{font-size:14px;line-height:1.72;color:#DEDBD7;margin-bottom:11px}
+
+  .scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .scene{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel-sunken)}
+  .scene canvas{display:block;width:100%;height:auto;background:#000}
+  .scene .meta{padding:9px 10px}
+  .scene b{display:block;font-size:12.5px;margin-bottom:2px}
+  .scene small{display:block;font-size:11px;color:var(--muted);line-height:1.5}
+  .scene .p{font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:6px;line-height:1.55;max-height:56px;overflow:hidden}
+  .scene .bar{display:flex;justify-content:space-between;margin-top:7px;font-size:10.5px;color:var(--faint)}
+
+  .clips{display:grid;gap:9px}
+  .clip{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel-sunken)}
+  .clip b{font-size:12px;display:block}
+  .clip small{font-size:10.5px;color:var(--faint)}
+  .clip audio{height:28px;max-width:100%}
+
+  .render-opt{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .progress{height:6px;border-radius:99px;background:var(--panel-sunken);overflow:hidden;margin:12px 0 6px}
+  .progress i{display:block;height:100%;width:0;background:var(--ember);transition:width .2s linear}
+  video{width:100%;border-radius:10px;background:#000;display:block}
+
+  .empty{border:1px dashed var(--line);border-radius:10px;padding:34px 18px;text-align:center;color:var(--muted);font-size:12.5px}
+  .empty b{display:block;color:var(--content);font-size:13px;margin-bottom:5px}
+  .note{font-size:11px;color:var(--faint);line-height:1.6}
+  .warn{border:1px solid rgba(201,162,39,.35);background:rgba(201,162,39,.06);color:#E3CE7C;border-radius:8px;padding:9px 11px;font-size:11.5px;line-height:1.55}
+  .err{border:1px solid rgba(194,69,61,.45);background:rgba(194,69,61,.08);color:#F0A9A3;border-radius:8px;padding:9px 11px;font-size:11.5px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .stat{background:var(--panel-sunken);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .stat u{display:block;text-decoration:none;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+  .stat b{font-size:16px;font-weight:650}
+  @media (max-width:1000px){ .layout{grid-template-columns:1fr} .stats{grid-template-columns:repeat(2,1fr)} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="./"><span class="mark">H</span>HORRIFY<i>AI</i></a>
+    <span class="label" style="margin-left:8px">studio</span>
+    <div class="right">
+      <a href="./">Overview</a>
+      <a href="https://github.com/bibekch003/horror.in" target="_blank" rel="noopener">Source</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+
+    <form class="panel" id="brief" onsubmit="return false">
+      <div class="panel-head"><h2>Production brief</h2></div>
+      <div class="panel-body">
+        <label class="f"><span>Genre</span><select id="genre"></select></label>
+        <div class="row2">
+          <label class="f"><span>Runtime</span><select id="duration"></select></label>
+          <label class="f"><span>Perspective</span><select id="perspective"></select></label>
+        </div>
+        <label class="f"><span>Setting</span>
+          <textarea id="setting" rows="2" maxlength="160">a rented flat above a shuttered shop</textarea>
+        </label>
+        <label class="f"><span>Characters</span><input type="text" id="characters" value="Mira, Arun" maxlength="400" /></label>
+        <div class="row2">
+          <label class="f"><span>Mood</span><input type="text" id="mood" value="quiet dread" maxlength="80" /></label>
+          <label class="f"><span>Ending</span><select id="ending"></select></label>
+        </div>
+        <div class="row2">
+          <label class="f"><span>Pacing</span><select id="pacing"></select></label>
+          <label class="f"><span>Suspense <b id="sv">4</b></span><input type="range" id="suspense" min="1" max="5" value="4" oninput="document.getElementById('sv').textContent=this.value" /></label>
+        </div>
+        <label class="f"><span>Dialogue <b id="dv">3</b></span><input type="range" id="dialogue" min="0" max="5" value="3" oninput="document.getElementById('dv').textContent=this.value" /></label>
+        <label class="f"><span>Narrator</span><select id="voice"></select></label>
+        <button class="btn btn-primary" id="generate">Generate production</button>
+        <p class="hint" id="status" style="margin-top:7px">&nbsp;</p>
+      </div>
+    </form>
+
+    <div class="panel">
+      <div class="tabs" role="tablist">
+        <button class="tab on" data-tab="story" role="tab">Story</button>
+        <button class="tab" data-tab="scenes" role="tab" disabled>Scenes</button>
+        <button class="tab" data-tab="voice" role="tab" disabled>Narration</button>
+        <button class="tab" data-tab="video" role="tab" disabled>Video</button>
+      </div>
+
+      <div class="pane" id="pane-story">
+        <div class="empty" id="storyEmpty"><b>Nothing yet</b>Set the brief and press Generate production. The script, scene plan, narration and render all follow from it.</div>
+        <div id="storyWrap" hidden>
+          <div class="stats">
+            <div class="stat"><u>Words</u><b id="sWords">0</b></div>
+            <div class="stat"><u>Scenes</u><b id="sScenes">0</b></div>
+            <div class="stat"><u>Runtime</u><b id="sRuntime">0:00</b></div>
+            <div class="stat"><u>Quality</u><b id="sScore">0</b></div>
+          </div>
+          <div class="story" id="story"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+            <button class="btn btn-ghost btn-sm" id="dlStory">Download script .txt</button>
+            <button class="btn btn-ghost btn-sm" id="dlSrt">Download subtitles .srt</button>
+            <button class="btn btn-ghost btn-sm" id="reroll">Different variation</button>
+          </div>
+          <p class="note" id="evalSummary" style="margin-top:10px"></p>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-scenes" hidden>
+        <div class="empty" id="scenesEmpty"><b>No scenes yet</b>Generate a production first.</div>
+        <div class="scenes" id="scenes"></div>
+      </div>
+
+      <div class="pane" id="pane-voice" hidden>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+          <button class="btn btn-ghost" id="makeNarration">Generate narration</button>
+          <button class="btn btn-ghost btn-sm" id="playAll" disabled>▶ Play all</button>
+          <button class="btn btn-ghost btn-sm" id="stopAll" disabled>■ Stop</button>
+          <span class="hint" id="voiceStatus" style="margin:0"></span>
+        </div>
+        <div class="warn" style="margin-bottom:12px">This is the offline preview voice — a formant synthesiser running in your page. It is robotic by design and labelled as such. Production narration needs a TTS provider on the server.</div>
+        <div class="clips" id="clips"><div class="empty"><b>No narration yet</b>Press Generate narration to synthesise every scene.</div></div>
+      </div>
+
+      <div class="pane" id="pane-video" hidden>
+        <div class="render-opt">
+          <label class="f" style="margin:0"><span>Format</span>
+            <select id="format"><option value="long">Long-form · 1920×1080 · 16:9</option><option value="short">Short · 1080×1920 · 9:16</option></select>
+          </label>
+          <label class="f" style="margin:0"><span>Audio</span>
+            <select id="audioMode"><option value="narration">Narration</option><option value="silent">Silent</option></select>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn btn-primary" id="render" style="width:auto">Render video</button>
+          <button class="btn btn-ghost btn-sm" id="cancelRender" hidden>Cancel</button>
+          <span class="hint" id="renderStatus" style="margin:0"></span>
+        </div>
+        <div class="progress" id="progressWrap" hidden><i id="progress"></i></div>
+        <p class="note" style="margin-top:8px">Recording happens in real time — a 3-minute production takes about 3 minutes to record, because the browser captures the canvas as it plays. Output is WebM (VP9 + Opus), playable everywhere; convert to MP4 with any editor if a platform requires it.</p>
+        <div id="videoWrap" hidden style="margin-top:14px">
+          <video id="player" controls playsinline></video>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
+            <a class="btn btn-ghost btn-sm" id="dlVideo" download>Download video</a>
+            <span class="hint" id="videoMeta" style="margin:0"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="engine.js"></script>
+<script src="lib/audio.js"></script>
+<script src="lib/art.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var E = window.HORRIFY, A = window.HorrifyAudio, Art = window.HorrifyArt;
+
+  if (!E || !A || !Art) {
+    $("storyEmpty").innerHTML = "<b>Engine failed to load</b>A script did not load. Reload the page.";
+    return;
+  }
+
+  var state = { story: null, scenes: null, art: [], clips: [], playing: null, recording: false, cancel: false };
+
+  var VOICES = [
+    { id: "archivist", label: "The Archivist — low, male", gender: "male", speed: 0.92, pitch: 0.82, breathiness: 0.25 },
+    { id: "radio", label: "Night Radio — warm, female", gender: "female", speed: 0.95, pitch: 1.02, breathiness: 0.3 },
+    { id: "clinician", label: "The Clinician — flat, neutral", gender: "neutral", speed: 1.0, pitch: 0.95, breathiness: 0.1 },
+    { id: "elder", label: "The Elder — slow, textured", gender: "male", speed: 0.86, pitch: 0.78, breathiness: 0.45 }
+  ];
+
+  function fill(sel, values, labels) {
+    sel.innerHTML = "";
+    values.forEach(function (v) {
+      var o = document.createElement("option");
+      o.value = v;
+      o.textContent = labels ? (labels[v] || String(v).replace(/_/g, " ")) : String(v).replace(/_/g, " ");
+      sel.appendChild(o);
+    });
+  }
+
+  fill($("genre"), E.GENRES, E.GENRE_LABELS);
+  fill($("duration"), E.DURATIONS);
+  fill($("perspective"), E.PERSPECTIVES);
+  fill($("ending"), E.ENDINGS);
+  fill($("pacing"), E.PACING);
+  $("voice").innerHTML = VOICES.map(function (v) { return '<option value="' + v.id + '">' + v.label + "</option>"; }).join("");
+  $("duration").value = "5";
+
+  function mmss(sec) {
+    var s = Math.max(0, Math.round(sec));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function download(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "production"; }
+
+  /* ---------------------------------------------------------------- brief */
+  function readBrief() {
+    return {
+      genre: $("genre").value,
+      durationMinutes: Number($("duration").value),
+      setting: $("setting").value.trim() || "an old building with too many doors",
+      characters: $("characters").value,
+      mood: $("mood").value.trim() || "quiet dread",
+      suspenseLevel: Number($("suspense").value),
+      pacing: $("pacing").value,
+      dialogueIntensity: Number($("dialogue").value),
+      ending: $("ending").value,
+      perspective: $("perspective").value
+    };
+  }
+
+  function generate(seed) {
+    var btn = $("generate");
+    btn.disabled = true;
+    $("status").textContent = "Writing…";
+    try {
+      var t0 = performance.now();
+      var result = E.runDemo(readBrief(), seed);
+      state.story = result.story;
+      state.scenes = result.scenes;
+      state.clips = [];
+      $("status").textContent = "Ready in " + Math.round(performance.now() - t0) + " ms";
+      renderStory(result);
+      buildScenes();
+      resetVoice();
+      resetVideo();
+      ["scenes", "voice", "video"].forEach(function (t) { document.querySelector('[data-tab="' + t + '"]').disabled = false; });
+      showTab("story");
+    } catch (err) {
+      $("status").textContent = "";
+      $("storyEmpty").hidden = false;
+      $("storyEmpty").innerHTML = "<b>Generation failed</b>" + esc(err && err.message ? err.message : err);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function renderStory(result) {
+    var story = result.story, scenes = result.scenes;
+    var runtime = scenes.reduce(function (a, s) { return a + s.durationSeconds; }, 0);
+    $("storyEmpty").hidden = true;
+    $("storyWrap").hidden = false;
+    $("sWords").textContent = story.meta.wordCount;
+    $("sScenes").textContent = scenes.length;
+    $("sRuntime").textContent = mmss(runtime);
+    $("sScore").textContent = result.evaluation.overall;
+    var html = "";
+    story.sections.forEach(function (section) {
+      html += "<h3>" + esc(section.title) + "</h3>";
+      section.narration.split(/\n\n/).forEach(function (para) { html += "<p>" + esc(para) + "</p>"; });
+    });
+    $("story").innerHTML = html;
+    $("evalSummary").textContent = result.evaluation.summary;
+  }
+
+  /* --------------------------------------------------------------- scenes */
+  function buildScenes() {
+    var wrap = $("scenes");
+    wrap.innerHTML = "";
+    state.art = [];
+    $("scenesEmpty").hidden = true;
+
+    state.scenes.forEach(function (scene, i) {
+      var card = document.createElement("div");
+      card.className = "scene";
+      var canvas = document.createElement("canvas");
+      canvas.width = 640; canvas.height = 360;
+      Art.draw(canvas, scene.visualPrompt);
+      var full = document.createElement("canvas");
+      full.width = 1280; full.height = 720;
+      Art.draw(full, scene.visualPrompt);
+      state.art.push(full);
+
+      card.appendChild(canvas);
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      meta.innerHTML = "<b>" + esc(scene.title) + "</b>" +
+        "<small>" + esc(scene.narration.slice(0, 120)) + "…</small>" +
+        '<div class="p">' + esc(scene.visualPrompt) + "</div>" +
+        '<div class="bar"><span>scene ' + String(i + 1).padStart(2, "0") + "</span><span>" + mmss(scene.durationSeconds) + "</span></div>";
+      card.appendChild(meta);
+      wrap.appendChild(card);
+    });
+  }
+
+  /* ------------------------------------------------------------- narration */
+  function resetVoice() {
+    state.clips = [];
+    $("clips").innerHTML = '<div class="empty"><b>No narration yet</b>Press Generate narration to synthesise every scene.</div>';
+    $("playAll").disabled = true;
+    $("stopAll").disabled = true;
+    $("voiceStatus").textContent = "";
+  }
+
+  function voiceSettings() {
+    var v = VOICES.filter(function (x) { return x.id === $("voice").value; })[0] || VOICES[0];
+    return { gender: v.gender, speed: v.speed, pitch: v.pitch, breathiness: v.breathiness };
+  }
+
+  $("makeNarration").addEventListener("click", function () {
+    if (!state.scenes) return;
+    var btn = $("makeNarration");
+    btn.disabled = true;
+    $("voiceStatus").textContent = "Synthesising…";
+    $("clips").innerHTML = "";
+    state.clips = [];
+    var opts = voiceSettings();
+
+    // Yield between scenes so the UI can paint.
+    var i = 0;
+    function next() {
+      if (i >= state.scenes.length) {
+        $("voiceStatus").textContent = "Done — " + state.clips.length + " clips";
+        $("playAll").disabled = false;
+        btn.disabled = false;
+        return;
+      }
+      var scene = state.scenes[i];
+      setTimeout(function () {
+        var t0 = performance.now();
+        var clip = A.synthesise(scene.narration, opts);
+        var wav = A.toWav(clip.pcm, clip.sampleRate);
+        var blob = new Blob([wav], { type: "audio/wav" });
+        state.clips.push({ blob: blob, seconds: clip.seconds, index: i });
+        addClipRow(i, scene, blob, clip.seconds, Math.round(performance.now() - t0));
+        i++;
+        next();
+      }, 0);
+    }
+    next();
+  });
+
+  function addClipRow(i, scene, blob, seconds, ms) {
+    var row = document.createElement("div");
+    row.className = "clip";
+    var url = URL.createObjectURL(blob);
+    row.innerHTML = '<div><b>' + String(i + 1).padStart(2, "0") + " · " + esc(scene.title) + "</b>" +
+      "<small>" + mmss(seconds) + " · generated in " + ms + " ms · WAV 16 kHz</small></div>";
+    var right = document.createElement("div");
+    right.style.display = "flex";
+    right.style.gap = "6px";
+    right.style.alignItems = "center";
+    var audio = document.createElement("audio");
+    audio.controls = true; audio.preload = "none"; audio.src = url; audio.style.width = "180px";
+    var dl = document.createElement("button");
+    dl.className = "btn btn-ghost btn-sm";
+    dl.textContent = "WAV";
+    dl.addEventListener("click", function () {
+      download(blob, slug(state.story.title) + "-scene-" + String(i + 1).padStart(2, "0") + ".wav");
+    });
+    right.appendChild(audio); right.appendChild(dl);
+    row.appendChild(right);
+    $("clips").appendChild(row);
+  }
+
+  $("playAll").addEventListener("click", function () {
+    if (!state.clips.length) return;
+    stopAll();
+    var audio = new Audio();
+    var idx = 0;
+    state.playing = audio;
+    $("stopAll").disabled = false;
+    function playNext() {
+      if (idx >= state.clips.length) { $("stopAll").disabled = true; $("playAll").disabled = false; return; }
+      audio.src = URL.createObjectURL(state.clips[idx].blob);
+      audio.onended = function () { idx++; playNext(); };
+      audio.play();
+    }
+    playNext();
+  });
+
+  function stopAll() {
+    if (state.playing) { state.playing.pause(); state.playing = null; }
+    $("stopAll").disabled = true;
+  }
+  $("stopAll").addEventListener("click", stopAll);
+
+  /* ----------------------------------------------------------------- video */
+  function resetVideo() {
+    $("videoWrap").hidden = true;
+    $("progressWrap").hidden = true;
+    $("renderStatus").textContent = "";
+  }
+
+  function sentences(text) {
+    return (text.match(/[^.!?]+[.!?]*/g) || [text]).map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+
+  /** Subtitle line for a moment inside a scene, timed by character count. */
+  function subtitleAt(scene, fraction) {
+    var list = sentences(scene.narration);
+    if (!list.length) return "";
+    var total = list.reduce(function (a, s) { return a + s.length; }, 0);
+    var target = fraction * total, acc = 0;
+    for (var i = 0; i < list.length; i++) {
+      acc += list[i].length;
+      if (target <= acc) return list[i];
+    }
+    return list[list.length - 1];
+  }
+
+  $("render").addEventListener("click", async function () {
+    if (!state.scenes) return;
+    if (state.recording) return;
+
+    var format = $("format").value;
+    var W = format === "short" ? 1080 : 1920;
+    var H = format === "short" ? 1920 : 1080;
+    var withAudio = $("audioMode").value === "narration" && state.clips.length > 0;
+
+    if ($("audioMode").value === "narration" && state.clips.length === 0) {
+      $("renderStatus").textContent = "Generate narration first, or switch audio to Silent.";
+      return;
+    }
+    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
+      $("renderStatus").textContent = "This browser cannot record canvas video. Try Chrome, Edge or Firefox on desktop.";
+      return;
+    }
+
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    var stream = canvas.captureStream(30);
+
+    var audioCtx = null, dest = null, buffers = [];
+    if (withAudio) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      dest = audioCtx.createMediaStreamDestination();
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      // Decode every clip before recording starts, so scheduling is exact.
+      try {
+        buffers = await Promise.all(state.clips.map(function (clip) {
+          return clip.blob.arrayBuffer().then(function (ab) { return audioCtx.decodeAudioData(ab); });
+        }));
+      } catch (err) {
+        $("renderStatus").textContent = "Could not decode the narration audio.";
+        audioCtx.close();
+        return;
+      }
+    }
+
+    var mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].filter(function (m) {
+      return MediaRecorder.isTypeSupported(m);
+    })[0];
+    if (!mime) { $("renderStatus").textContent = "No supported recording format in this browser."; return; }
+
+    var recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
+    var chunks = [];
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var stopped = new Promise(function (resolve) { recorder.onstop = resolve; });
+
+    state.recording = true;
+    state.cancel = false;
+    $("render").disabled = true;
+    $("cancelRender").hidden = false;
+    $("progressWrap").hidden = false;
+    $("progress").style.width = "0%";
+    $("videoWrap").hidden = true;
+    $("renderStatus").textContent = "Recording…";
+
+    var total = state.scenes.reduce(function (a, s) { return a + s.durationSeconds; }, 0);
+
+    if (withAudio) {
+      var at = audioCtx.currentTime + 0.15;
+      buffers.forEach(function (buffer, i) {
+        var src = audioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(dest);
+        src.start(at);
+        at += state.scenes[i].durationSeconds;
+      });
+    }
+
+    recorder.start(500);
+    await new Promise(function (r) { setTimeout(r, 150); });
+    var t0 = performance.now();
+
+    await new Promise(function (resolve) {
+      function frame() {
+        var elapsed = (performance.now() - t0) / 1000;
+        if (state.cancel || elapsed >= total) { resolve(); return; }
+
+        var acc = 0, idx = 0;
+        for (var i = 0; i < state.scenes.length; i++) {
+          if (elapsed < acc + state.scenes[i].durationSeconds) { idx = i; break; }
+          acc += state.scenes[i].durationSeconds;
+          idx = i;
+        }
+        var scene = state.scenes[idx];
+        var fraction = Math.min(1, Math.max(0, (elapsed - acc) / scene.durationSeconds));
+
+        Art.drawFrame(canvas, state.art[idx], fraction, subtitleAt(scene, fraction));
+        $("progress").style.width = Math.min(100, (elapsed / total) * 100).toFixed(1) + "%";
+        $("renderStatus").textContent = "Recording… " + mmss(elapsed) + " / " + mmss(total) + " · scene " + (idx + 1) + "/" + state.scenes.length;
+        requestAnimationFrame(frame);
+      }
+      frame();
+    });
+
+    recorder.stop();
+    await stopped;
+    if (audioCtx) audioCtx.close();
+
+    state.recording = false;
+    $("render").disabled = false;
+    $("cancelRender").hidden = true;
+
+    if (state.cancel) {
+      $("renderStatus").textContent = "Cancelled. Nothing was saved.";
+      $("progressWrap").hidden = true;
+      return;
+    }
+
+    var blob = new Blob(chunks, { type: mime });
+    var url = URL.createObjectURL(blob);
+    $("player").src = url;
+    $("dlVideo").href = url;
+    $("dlVideo").download = slug(state.story.title) + "-" + format + ".webm";
+    $("videoMeta").textContent = (blob.size / 1024 / 1024).toFixed(1) + " MB · " + mmss(total) + " · " + W + "×" + H + " · WebM";
+    $("videoWrap").hidden = false;
+    $("progress").style.width = "100%";
+    $("renderStatus").textContent = "Ready";
+  });
+
+  $("cancelRender").addEventListener("click", function () { state.cancel = true; });
+
+  /* -------------------------------------------------------------- downloads */
+  $("dlStory").addEventListener("click", function () {
+    if (!state.story) return;
+    var text = "# " + state.story.title + "\n\n" + state.story.logline + "\n\n" + state.story.body;
+    download(new Blob([text], { type: "text/plain;charset=utf-8" }), slug(state.story.title) + ".txt");
+  });
+
+  $("dlSrt").addEventListener("click", function () {
+    if (!state.scenes) return;
+    var out = [], n = 1, clock = 0;
+    function ts(t) {
+      var ms = Math.round(t * 1000);
+      var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000);
+      return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") + "," + String(ms % 1000).padStart(3, "0");
+    }
+    state.scenes.forEach(function (scene) {
+      var list = sentences(scene.narration);
+      var totalChars = list.reduce(function (a, s) { return a + s.length; }, 0) || 1;
+      var at = clock;
+      list.forEach(function (sentence) {
+        var share = Math.max(1.2, scene.durationSeconds * (sentence.length / totalChars));
+        out.push(n++ + "\n" + ts(at) + " --> " + ts(at + share) + "\n" + sentence + "\n");
+        at += share;
+      });
+      clock += scene.durationSeconds;
+    });
+    download(new Blob([out.join("\n")], { type: "text/plain;charset=utf-8" }), slug(state.story.title) + ".srt");
+  });
+
+  $("reroll").addEventListener("click", function () { generate(String(Date.now())); });
+
+  /* ------------------------------------------------------------------ tabs */
+  function showTab(name) {
+    document.querySelectorAll(".tab").forEach(function (t) {
+      t.classList.toggle("on", t.dataset.tab === name);
+    });
+    ["story", "scenes", "voice", "video"].forEach(function (n) {
+      $("pane-" + n).hidden = n !== name;
+    });
+  }
+  document.querySelectorAll(".tab").forEach(function (t) {
+    t.addEventListener("click", function () { if (!t.disabled) showTab(t.dataset.tab); });
+  });
+
+  $("generate").addEventListener("click", function () { generate(String(Date.now())); });
+
+  generate("studio");
+})();
+</script>
+</body>
+</html>
