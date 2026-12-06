@@ -200,7 +200,7 @@
           <span class="hint" id="renderStatus" style="margin:0"></span>
         </div>
         <div class="progress" id="progressWrap" hidden><i id="progress"></i></div>
-        <p class="note" style="margin-top:8px">Recording happens in real time — a 3-minute production takes about 3 minutes to record, because the browser captures the canvas as it plays. Output is WebM (VP9 + Opus), playable everywhere; convert to MP4 with any editor if a platform requires it.</p>
+        <p class="note" style="margin-top:8px">Encoding runs faster than real time and does not depend on the tab staying visible. Output is WebM (VP9 + Opus), playable everywhere; convert to MP4 with any editor if a platform requires it.</p>
         <div id="videoWrap" hidden style="margin-top:14px">
           <video id="player" controls playsinline></video>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:9px">
@@ -216,6 +216,7 @@
 <script src="engine.js"></script>
 <script src="lib/audio.js"></script>
 <script src="lib/art.js"></script>
+<script src="lib/recorder.js"></script>
 <script>
 (function () {
   "use strict";
@@ -406,7 +407,9 @@
         var clip = A.synthesise(scene.narration, opts);
         var wav = A.toWav(clip.pcm, clip.sampleRate);
         var blob = new Blob([wav], { type: "audio/wav" });
-        state.clips.push({ blob: blob, seconds: clip.seconds, index: i });
+        var floats = new Float32Array(clip.pcm.length);
+        for (var k = 0; k < clip.pcm.length; k++) floats[k] = clip.pcm[k] / 32768;
+        state.clips.push({ blob: blob, seconds: clip.seconds, index: i, samples: floats });
         addClipRow(i, scene, blob, clip.seconds, Math.round(performance.now() - t0));
       }
       $("voiceStatus").textContent = "Done — " + state.clips.length + " clips · " + mmss(state.clips.reduce(function (a, c) { return a + c.seconds; }, 0));
@@ -496,139 +499,95 @@
   $("render").addEventListener("click", async function () {
     if (!state.scenes) return;
     if (state.recording) return;
-    try {
 
     var format = $("format").value;
     var W = format === "short" ? 1080 : 1920;
     var H = format === "short" ? 1920 : 1080;
     var wantAudio = $("audioMode").value === "narration";
 
-    if (wantAudio && state.clips.length === 0) {
-      $("renderStatus").textContent = "Synthesising narration first…";
-      var ok = await generateNarration();
-      if (!ok) { $("renderStatus").textContent = "Narration failed — switch audio to Silent to render anyway."; return; }
-    }
-    var withAudio = wantAudio && state.clips.length > 0;
-    if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
-      $("renderStatus").textContent = "This browser cannot record canvas video. Try Chrome, Edge or Firefox on desktop.";
-      return;
-    }
+    var errorBox = $("pane-video").querySelector(".err");
+    if (errorBox) errorBox.remove();
 
-    var canvas = document.createElement("canvas");
-    canvas.width = W; canvas.height = H;
-    var stream = canvas.captureStream(30);
+    try {
+      if (wantAudio && state.clips.length === 0) {
+        $("renderStatus").textContent = "Synthesising narration first…";
+        var ok = await generateNarration();
+        if (!ok) { $("renderStatus").textContent = "Narration failed — switch audio to Silent to render anyway."; return; }
+      }
 
-    var audioCtx = null, dest = null, buffers = [];
-    if (withAudio) {
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") await audioCtx.resume();
-      dest = audioCtx.createMediaStreamDestination();
-      stream.addTrack(dest.stream.getAudioTracks()[0]);
-      // Decode every clip before recording starts, so scheduling is exact.
-      try {
-        buffers = await Promise.all(state.clips.map(function (clip) {
-          return clip.blob.arrayBuffer().then(function (ab) { return audioCtx.decodeAudioData(ab); });
-        }));
-      } catch (err) {
-        $("renderStatus").textContent = "Could not decode the narration audio.";
-        audioCtx.close();
+      state.recording = true;
+      state.cancel = false;
+      $("render").disabled = true;
+      $("cancelRender").hidden = false;
+      $("progressWrap").hidden = false;
+      $("progress").style.width = "0%";
+      $("videoWrap").hidden = true;
+
+      var total = state.scenes.reduce(function (a, s) { return a + s.durationSeconds; }, 0);
+      var blob, mime;
+
+      if (window.HorrifyRecorder && typeof VideoEncoder !== "undefined") {
+        // Deterministic encoding: independent of tab visibility and far faster
+        // than real time.
+        $("renderStatus").textContent = "Encoding…";
+        var audio = null;
+        if (wantAudio) {
+          audio = HorrifyRecorder.mixNarration(
+            state.clips.map(function (c) { return { samples: c.samples, sampleRate: 16000 }; }),
+            state.scenes.map(function (s) { return s.durationSeconds; })
+          );
+        }
+        blob = await HorrifyRecorder.renderVideo({
+          width: W, height: H, fps: 30,
+          scenes: state.scenes.map(function (s, i) {
+            return {
+              art: state.art[i],
+              duration: s.durationSeconds,
+              subtitleAt: function (f) { return subtitleAt(s, f); }
+            };
+          }),
+          audio: audio,
+          isCancelled: function () { return state.cancel; },
+          onProgress: function (fraction, detail) {
+            $("progress").style.width = (fraction * 100).toFixed(1) + "%";
+            $("renderStatus").textContent = "Encoding… " + Math.round(fraction * 100) + "%";
+          },
+          drawFrame: function (canvas, scene, fraction, subtitle) {
+            Art.drawFrame(canvas, scene.art, fraction, subtitle);
+          }
+        });
+        mime = "video/webm";
+      } else {
+        throw new Error("This browser cannot encode video. Use Chrome, Edge or Firefox 130+ on desktop.");
+      }
+
+      if (state.cancel) {
+        $("renderStatus").textContent = "Cancelled. Nothing was saved.";
+        $("progressWrap").hidden = true;
         return;
       }
-    }
 
-    var mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].filter(function (m) {
-      return MediaRecorder.isTypeSupported(m);
-    })[0];
-    if (!mime) { $("renderStatus").textContent = "No supported recording format in this browser."; return; }
-
-    var recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
-    var chunks = [];
-    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-    var stopped = new Promise(function (resolve) { recorder.onstop = resolve; });
-
-    state.recording = true;
-    state.cancel = false;
-    $("render").disabled = true;
-    $("cancelRender").hidden = false;
-    $("progressWrap").hidden = false;
-    $("progress").style.width = "0%";
-    $("videoWrap").hidden = true;
-    $("renderStatus").textContent = "Recording…";
-
-    var total = state.scenes.reduce(function (a, s) { return a + s.durationSeconds; }, 0);
-
-    if (withAudio) {
-      var at = audioCtx.currentTime + 0.15;
-      buffers.forEach(function (buffer, i) {
-        var src = audioCtx.createBufferSource();
-        src.buffer = buffer;
-        src.connect(dest);
-        src.start(at);
-        at += state.scenes[i].durationSeconds;
-      });
-    }
-
-    recorder.start(500);
-    await new Promise(function (r) { setTimeout(r, 150); });
-    var t0 = performance.now();
-
-    await new Promise(function (resolve) {
-      function frame() {
-        var elapsed = (performance.now() - t0) / 1000;
-        if (state.cancel || elapsed >= total) { resolve(); return; }
-
-        var acc = 0, idx = 0;
-        for (var i = 0; i < state.scenes.length; i++) {
-          if (elapsed < acc + state.scenes[i].durationSeconds) { idx = i; break; }
-          acc += state.scenes[i].durationSeconds;
-          idx = i;
-        }
-        var scene = state.scenes[idx];
-        var fraction = Math.min(1, Math.max(0, (elapsed - acc) / scene.durationSeconds));
-
-        Art.drawFrame(canvas, state.art[idx], fraction, subtitleAt(scene, fraction));
-        $("progress").style.width = Math.min(100, (elapsed / total) * 100).toFixed(1) + "%";
-        $("renderStatus").textContent = "Recording… " + mmss(elapsed) + " / " + mmss(total) + " · scene " + (idx + 1) + "/" + state.scenes.length;
-        requestAnimationFrame(frame);
-      }
-      frame();
-    });
-
-    recorder.stop();
-    await stopped;
-    if (audioCtx) audioCtx.close();
-
-    state.recording = false;
-    $("render").disabled = false;
-    $("cancelRender").hidden = true;
-
-    if (state.cancel) {
-      $("renderStatus").textContent = "Cancelled. Nothing was saved.";
-      $("progressWrap").hidden = true;
-      return;
-    }
-
-    var blob = new Blob(chunks, { type: mime });
-    var url = URL.createObjectURL(blob);
-    $("player").src = url;
-    $("dlVideo").href = url;
-    $("dlVideo").download = slug(state.story.title) + "-" + format + ".webm";
-    $("videoMeta").textContent = (blob.size / 1024 / 1024).toFixed(1) + " MB · " + mmss(total) + " · " + W + "×" + H + " · WebM";
-    $("videoWrap").hidden = false;
-    $("progress").style.width = "100%";
-    $("renderStatus").textContent = "Ready";
+      var url = URL.createObjectURL(blob);
+      $("player").src = url;
+      $("dlVideo").href = url;
+      $("dlVideo").download = slug(state.story.title) + "-" + format + ".webm";
+      $("videoMeta").textContent = (blob.size / 1024 / 1024).toFixed(1) + " MB · " + mmss(total) + " · " + W + "×" + H + " · WebM";
+      $("videoWrap").hidden = false;
+      $("progress").style.width = "100%";
+      $("renderStatus").textContent = "Ready";
     } catch (err) {
-      state.recording = false;
-      $("render").disabled = false;
-      $("cancelRender").hidden = true;
       $("renderStatus").textContent = "";
       $("videoWrap").hidden = true;
       var box = document.createElement("div");
       box.className = "err";
       box.style.marginTop = "10px";
-      box.textContent = "Render failed: " + (err && err.message ? err.message : String(err)) + ". Try a shorter runtime or a different browser.";
+      box.textContent = "Render failed: " + (err && err.message ? err.message : String(err));
       $("pane-video").appendChild(box);
       console.error(err);
+    } finally {
+      state.recording = false;
+      $("render").disabled = false;
+      $("cancelRender").hidden = true;
     }
   });
 
