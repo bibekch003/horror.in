@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { AuthForm } from "@/components/auth/auth-form";
+import { SetupBanner } from "@/components/setup-banner";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -12,6 +13,7 @@ export default async function LoginPage() {
     <div>
       <h1 className="font-display text-2xl font-semibold">Sign in</h1>
       <p className="mt-1.5 text-[13px] text-content-muted">Continue your productions.</p>
+      <SetupBanner />
       <div className="mt-7">
         <AuthForm mode="login" />
       </div>
