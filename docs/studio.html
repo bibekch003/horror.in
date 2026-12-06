@@ -181,7 +181,14 @@
           <button class="btn btn-ghost btn-sm" id="stopAll" disabled>■ Stop</button>
           <span class="hint" id="voiceStatus" style="margin:0"></span>
         </div>
-        <div class="warn" style="margin-bottom:12px">This is the offline preview voice — a formant synthesiser running in your page. It is robotic by design and labelled as such. Production narration needs a TTS provider on the server.</div>
+        <div class="warn" style="margin-bottom:12px">The built-in voice is a formant synthesiser — robotic and hard to follow. It exists so the pipeline can be tested without a service. For a real narration, import a file made with any TTS tool or recorded yourself: it is used for the video and keeps its own quality.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel-sunken)">
+          <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0">
+            Import narration audio
+            <input type="file" id="importAudio" accept="audio/*" style="display:none" />
+          </label>
+          <span class="hint" id="importStatus" style="margin:0">WAV, MP3 or M4A — used as the video's audio track.</span>
+        </div>
         <div class="clips" id="clips"><div class="empty"><b>No narration yet</b>Press Generate narration to synthesise every scene.</div></div>
       </div>
 
@@ -191,7 +198,11 @@
             <select id="format"><option value="long">Long-form · 1920×1080 · 16:9</option><option value="short">Short · 1080×1920 · 9:16</option></select>
           </label>
           <label class="f" style="margin:0"><span>Audio</span>
-            <select id="audioMode"><option value="narration">Narration</option><option value="silent">Silent</option></select>
+            <select id="audioMode">
+              <option value="imported">Imported narration</option>
+              <option value="narration">Preview voice (robotic)</option>
+              <option value="silent">Silent</option>
+            </select>
           </label>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
@@ -228,7 +239,7 @@
     return;
   }
 
-  var state = { story: null, scenes: null, art: [], clips: [], playing: null, recording: false, cancel: false };
+  var state = { story: null, scenes: null, art: [], clips: [], playing: null, recording: false, cancel: false, imported: null };
 
   var VOICES = [
     { id: "archivist", label: "The Archivist — low, male", gender: "male", speed: 0.92, pitch: 0.82, breathiness: 0.25 },
@@ -427,6 +438,33 @@
 
   $("makeNarration").addEventListener("click", function () { generateNarration(); });
 
+  $("importAudio").addEventListener("change", async function (ev) {
+    var file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    $("importStatus").textContent = "Reading " + file.name + "…";
+    try {
+      var ctx = new (window.AudioContext || window.webkitAudioContext)();
+      var buffer = await ctx.decodeAudioData(await file.arrayBuffer());
+      // Downmix to mono; the encoder resamples to 48 kHz itself.
+      var ch = buffer.numberOfChannels;
+      var len = buffer.length;
+      var mono = new Float32Array(len);
+      for (var c = 0; c < ch; c++) {
+        var data = buffer.getChannelData(c);
+        for (var i = 0; i < len; i++) mono[i] += data[i] / ch;
+      }
+      state.imported = { channels: mono, sampleRate: buffer.sampleRate, name: file.name, seconds: buffer.duration };
+      ctx.close();
+      $("importStatus").textContent = "Imported " + file.name + " · " + mmss(buffer.duration) +
+        " · " + buffer.sampleRate + " Hz — the video will use this.";
+      var sel = $("audioMode");
+      if (sel.querySelector('option[value="imported"]')) sel.value = "imported";
+    } catch (err) {
+      $("importStatus").textContent = "Could not read that file: " + (err && err.message ? err.message : err);
+      state.imported = null;
+    }
+  });
+
   function addClipRow(i, scene, blob, seconds, ms) {
     var row = document.createElement("div");
     row.className = "clip";
@@ -503,13 +541,18 @@
     var format = $("format").value;
     var W = format === "short" ? 1080 : 1920;
     var H = format === "short" ? 1920 : 1080;
-    var wantAudio = $("audioMode").value === "narration";
+    var audioMode = $("audioMode").value;
+    var wantAudio = audioMode !== "silent";
+    if (audioMode === "imported" && !state.imported) {
+      $("renderStatus").textContent = "No narration imported yet — import a file, or choose the preview voice.";
+      return;
+    }
 
     var errorBox = $("pane-video").querySelector(".err");
     if (errorBox) errorBox.remove();
 
     try {
-      if (wantAudio && state.clips.length === 0) {
+      if (wantAudio && audioMode === "narration" && state.clips.length === 0) {
         $("renderStatus").textContent = "Synthesising narration first…";
         var ok = await generateNarration();
         if (!ok) { $("renderStatus").textContent = "Narration failed — switch audio to Silent to render anyway."; return; }
@@ -540,10 +583,12 @@
         $("renderStatus").textContent = "Encoding…";
         var audio = null;
         if (wantAudio) {
-          audio = HorrifyRecorder.mixNarration(
-            state.clips.map(function (c) { return { samples: c.samples, sampleRate: 16000 }; }),
-            state.scenes.map(function (s) { return s.durationSeconds; })
-          );
+          audio = audioMode === "imported" && state.imported
+            ? { channels: state.imported.channels, sampleRate: state.imported.sampleRate }
+            : HorrifyRecorder.mixNarration(
+                state.clips.map(function (c) { return { samples: c.samples, sampleRate: 16000 }; }),
+                state.scenes.map(function (s) { return s.durationSeconds; })
+              );
         }
         blob = await HorrifyRecorder.renderVideo({
           width: W, height: H, fps: 30,
