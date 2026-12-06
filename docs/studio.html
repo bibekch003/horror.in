@@ -525,6 +525,14 @@
 
       var total = state.scenes.reduce(function (a, s) { return a + s.durationSeconds; }, 0);
       var blob, mime;
+      var lastTick = Date.now();
+      var stall = setInterval(function () {
+        if (Date.now() - lastTick > 45000 && state.recording) {
+          state.cancel = true;
+          $("renderStatus").textContent = "Encoder stalled — stopping. Try a shorter runtime.";
+        }
+      }, 5000);
+      var tick = function () { lastTick = Date.now(); };
 
       if (window.HorrifyRecorder && typeof VideoEncoder !== "undefined") {
         // Deterministic encoding: independent of tab visibility and far faster
@@ -549,8 +557,10 @@
           audio: audio,
           isCancelled: function () { return state.cancel; },
           onProgress: function (fraction, detail) {
-            $("progress").style.width = (fraction * 100).toFixed(1) + "%";
-            $("renderStatus").textContent = "Encoding… " + Math.round(fraction * 100) + "%";
+            tick();
+            if (fraction > 0) $("progress").style.width = (fraction * 100).toFixed(1) + "%";
+            $("renderStatus").textContent = (detail || "Encoding") +
+              (fraction > 0 ? " · " + Math.round(fraction * 100) + "%" : "…");
           },
           drawFrame: function (canvas, scene, fraction, subtitle) {
             Art.drawFrame(canvas, scene.art, fraction, subtitle);
@@ -574,8 +584,10 @@
       $("videoMeta").textContent = (blob.size / 1024 / 1024).toFixed(1) + " MB · " + mmss(total) + " · " + W + "×" + H + " · WebM";
       $("videoWrap").hidden = false;
       $("progress").style.width = "100%";
+      clearInterval(stall);
       $("renderStatus").textContent = "Ready";
     } catch (err) {
+      if (typeof stall !== "undefined") clearInterval(stall);
       $("renderStatus").textContent = "";
       $("videoWrap").hidden = true;
       var box = document.createElement("div");
