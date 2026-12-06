@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HORRIFY AI — cinematic horror production from one idea</title>
+<meta name="description" content="HORRIFY AI turns a plain-language idea into an original narrated story, a scene plan, licensed sound and a rendered video. Provider-independent, self-hostable, open architecture." />
+<meta name="theme-color" content="#0A0B0D" />
+<meta property="og:title" content="HORRIFY AI" />
+<meta property="og:description" content="One idea in. A finished production out. Story, narration, visuals and video in one pipeline." />
+<meta property="og:type" content="website" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230A0B0D'/><text x='16' y='23' font-family='system-ui' font-size='19' font-weight='700' fill='%23E05B4F' text-anchor='middle'>H</text></svg>" />
+<style>
+  :root{
+    --ink:#0A0B0D; --ink-soft:#0E1013; --panel:#121417; --panel-raised:#171A1E; --panel-sunken:#0D0F12;
+    --line:#24272C; --line-strong:#33373E; --content:#E9E7E4; --muted:#9CA0A6; --faint:#6B7078;
+    --ember:#C2453D; --ember-bright:#E05B4F; --forest:#1E3A31; --forest-bright:#2C5A4A; --forest-pale:#8FB5A6;
+    --success:#4C9A72; --warning:#C9A227;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--ink);color:var(--content);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  h1,h2,h3{letter-spacing:-0.02em;line-height:1.15;margin:0;text-wrap:balance}
+  p{margin:0;text-wrap:pretty}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+  .label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .muted{color:var(--muted)}
+  .faint{color:var(--faint)}
+
+  header.site{position:sticky;top:0;z-index:40;border-bottom:1px solid var(--line);background:rgba(10,11,13,.86);backdrop-filter:blur(10px)}
+  .nav{display:flex;align-items:center;gap:12px;height:58px}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase}
+  .mark{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;background:rgba(194,69,61,.14);color:var(--ember-bright);font-size:13px;box-shadow:inset 0 0 0 1px rgba(194,69,61,.3)}
+  .brand span.accent{color:var(--ember)}
+  .nav-links{margin-left:auto;display:flex;align-items:center;gap:4px}
+  .nav-links a{font-size:13px;color:var(--muted);padding:7px 11px;border-radius:8px}
+  .nav-links a:hover{color:var(--content);background:var(--panel-raised)}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;font-size:14px;font-weight:550;border:1px solid transparent;transition:background .15s,border-color .15s,transform .15s}
+  .btn-primary{background:var(--ember);color:#fff}
+  .btn-primary:hover{background:var(--ember-bright)}
+  .btn-ghost{border-color:var(--line-strong);color:var(--content)}
+  .btn-ghost:hover{background:var(--panel-raised)}
+  .nav .btn{height:34px;font-size:13px;padding:0 14px}
+  .menu-toggle{display:none;background:none;border:0;color:var(--muted);padding:8px;cursor:pointer}
+
+  .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+  .hero::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(900px 380px at 14% -10%,rgba(194,69,61,.20),transparent 60%),
+    radial-gradient(700px 320px at 86% 0%,rgba(30,58,49,.55),transparent 65%)}
+  .hero-inner{position:relative;padding:92px 0 76px}
+  h1{font-size:clamp(2.3rem,5.2vw,3.9rem);font-weight:650;max-width:19ch}
+  h1 em{font-style:normal;color:var(--ember)}
+  .lede{margin-top:20px;max-width:60ch;font-size:16.5px;color:var(--muted)}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+  .facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;margin-top:58px;max-width:720px}
+  .fact b{display:block;font-size:26px;font-weight:650;letter-spacing:-.02em}
+  .fact span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+
+  section{padding:76px 0;border-bottom:1px solid var(--line)}
+  section.alt{background:var(--ink-soft)}
+  h2{font-size:clamp(1.5rem,2.6vw,2rem);font-weight:640}
+  .sub{margin-top:10px;color:var(--muted);max-width:62ch;font-size:15px}
+  .grid{display:grid;gap:14px;margin-top:34px}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .card h3{font-size:15px;font-weight:600;margin-bottom:8px}
+  .card p{font-size:13.5px;color:var(--muted);line-height:1.65}
+  .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(194,69,61,.12);color:var(--ember-bright);margin-bottom:14px;font-size:15px}
+
+  .steps{counter-reset:s;margin-top:34px;display:grid;gap:0}
+  .step{display:grid;grid-template-columns:64px 1fr;gap:18px;padding:22px 0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:0}
+  .step .n{font-family:var(--mono);font-size:13px;color:var(--ember);padding-top:3px}
+  .step h3{font-size:15px;margin-bottom:6px}
+  .step p{font-size:13.5px;color:var(--muted);max-width:70ch}
+
+  /* product mockup */
+  .mock{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);box-shadow:0 30px 70px -40px rgba(0,0,0,.95)}
+  .mock-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);background:var(--ink-soft)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--line-strong)}
+  .mock-bar span{margin-left:8px;font-family:var(--mono);font-size:11px;color:var(--faint)}
+  .mock-body{display:grid;grid-template-columns:190px 1fr;min-height:330px}
+  .mock-side{border-right:1px solid var(--line);padding:14px;background:var(--ink-soft)}
+  .mock-side .row{display:flex;align-items:center;gap:9px;font-size:12px;color:var(--muted);padding:7px 9px;border-radius:7px;margin-bottom:2px}
+  .mock-side .row.on{background:var(--panel-raised);color:var(--content)}
+  .mock-side .row i{width:13px;height:13px;border-radius:3px;background:var(--line-strong);display:inline-block}
+  .mock-side .row.on i{background:var(--ember)}
+  .mock-main{padding:18px}
+  .mock-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  .mock-h b{font-size:14px;font-weight:600}
+  .pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;border:1px solid rgba(44,90,74,.55);background:rgba(30,58,49,.4);color:var(--forest-pale)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px}
+  .stat{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--panel-sunken)}
+  .stat u{display:block;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);text-decoration:none}
+  .stat b{font-size:17px;font-weight:650}
+  .scene{display:grid;grid-template-columns:74px 1fr auto;gap:11px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:7px;background:var(--panel-sunken)}
+  .thumb{width:74px;height:42px;border-radius:6px;background:
+     radial-gradient(60px 40px at 62% 30%,rgba(200,140,90,.5),transparent 70%),
+     linear-gradient(180deg,#141216,#0B0C0E)}
+  .scene p{font-size:12px;color:var(--content)}
+  .scene small{font-size:10.5px;color:var(--faint)}
+  .bar{height:4px;border-radius:99px;background:var(--panel-raised);overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;background:var(--ember)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{font-size:10px;padding:3px 7px;border-radius:5px;border:1px solid var(--line);color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;margin-top:26px;font-size:13.5px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+  th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  td:last-child{text-align:right;white-space:nowrap}
+  .tag{font-size:10px;letter-spacing:.06em;text-transform:uppercase;padding:2px 7px;border-radius:5px;border:1px solid var(--line-strong);color:var(--muted)}
+  .tag.ok{border-color:rgba(76,154,114,.45);background:rgba(76,154,114,.1);color:#8FD0AE}
+  .tag.part{border-color:rgba(201,162,39,.4);background:rgba(201,162,39,.08);color:#E3CE7C}
+  .tag.no{border-color:rgba(194,69,61,.4);background:rgba(194,69,61,.08);color:#EBA79F}
+
+  pre{background:var(--panel-sunken);border:1px solid var(--line);border-radius:11px;padding:16px 18px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.75;color:#D6D3CF;margin-top:18px}
+  pre .c{color:var(--faint)}
+  code{font-family:var(--mono);font-size:.92em;color:#D6D3CF}
+
+  .notice{border:1px solid rgba(201,162,39,.35);background:rgba(201,162,39,.06);border-radius:11px;padding:14px 16px;font-size:13px;color:#E3CE7C;margin-top:26px}
+
+  footer{padding:44px 0;color:var(--faint);font-size:12.5px}
+  .foot{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+  .foot a{color:var(--muted)}
+  .foot a:hover{color:var(--content)}
+
+  @media (max-width:900px){
+    .g3,.g2{grid-template-columns:1fr}
+    .facts{grid-template-columns:repeat(2,1fr)}
+    .mock-body{grid-template-columns:1fr}
+    .mock-side{display:none}
+    .stats{grid-template-columns:repeat(2,1fr)}
+  }
+  @media (max-width:640px){
+    .nav-links{display:none;position:absolute;top:58px;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--ink-soft);border-bottom:1px solid var(--line);padding:10px}
+    .nav-links.open{display:flex}
+    .menu-toggle{display:block;margin-left:auto}
+    .hero-inner{padding:64px 0 56px}
+    section{padding:58px 0}
+    .step{grid-template-columns:40px 1fr;gap:12px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="#top"><span class="mark">H</span>HORRIFY<span class="accent">AI</span></a>
+    <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false" onclick="var n=document.querySelector('.nav-links');var o=n.classList.toggle('open');this.setAttribute('aria-expanded',o)">☰</button>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#pipeline">Pipeline</a>
+      <a href="#product">Product</a>
+      <a href="#status">Status</a>
+      <a href="#start">Get started</a>
+      <a class="btn btn-ghost" href="https://github.com/bibekch003/horror.in" target="_blank" rel="noopener">Repository</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap hero-inner">
+      <p class="label">Independent AI storytelling studio</p>
+      <h1 style="margin-top:14px">One idea in.<br /><em>A finished production out.</em></h1>
+      <p class="lede">
+        HORRIFY AI turns a plain-language idea into an original story, a scene plan, narration, licensed
+        sound and a rendered video — long-form or vertical. Every AI provider is replaceable, and the
+        platform keeps working when one of them is unavailable.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/bibekch003/horror.in" target="_blank" rel="noopener">View the source →</a>
+        <a class="btn btn-ghost" href="#status">What actually works today</a>
+      </div>
+      <div class="facts">
+        <div class="fact"><b>12</b><span>story genres</span></div>
+        <div class="fact"><b>1–90</b><span>minute runtimes</span></div>
+        <div class="fact"><b>6</b><span>narrator presets</span></div>
+        <div class="fact"><b>2</b><span>export formats</span></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="pipeline">
+    <div class="wrap">
+      <h2>The production line</h2>
+      <p class="sub">Each stage is a separate module with its own provider interface, so a studio can swap the
+        model, the voice engine or the storage backend without touching the rest of the system.</p>
+      <div class="grid g3">
+        <div class="card"><div class="ico">✎</div><h3>Story</h3><p>Genre, duration, perspective, suspense and pacing produce an original, sectioned script with a word budget matched to the runtime.</p></div>
+        <div class="card"><div class="ico">▣</div><h3>Scenes</h3><p>Every section becomes a scene with narration, timing and a cinematic visual prompt built from the story's own setting.</p></div>
+        <div class="card"><div class="ico">◍</div><h3>Narration</h3><p>Chunked text-to-speech with voice profiles, speed, pitch and pauses. Kokoro, Piper, ElevenLabs or any OpenAI-compatible server.</p></div>
+        <div class="card"><div class="ico">♫</div><h3>Sound</h3><p>Licensed music and effects with attribution and commercial-use flags on every asset. Nothing is assumed usable.</p></div>
+        <div class="card"><div class="ico">▤</div><h3>Video</h3><p>FFmpeg renders 1920×1080 long-form and 1080×1920 shorts, with burned-in subtitles, a title card and a music bed.</p></div>
+        <div class="card"><div class="ico">✂</div><h3>Shorts</h3><p>Standalone vertical cuts with hooks, scored from the story's strongest sections, with the reasoning shown.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="product">
+    <div class="wrap">
+      <h2>The workspace</h2>
+      <p class="sub">A production view, not a chat box: story and version history, scene board with prompts,
+        voice profiles, render settings and every job with its status.</p>
+
+      <div class="mock" style="margin-top:32px" role="img" aria-label="Mockup of the HORRIFY AI project workspace showing scenes, narration and render status">
+        <div class="mock-bar"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>horrify / projects / the-second-hour</span></div>
+        <div class="mock-body">
+          <div class="mock-side">
+            <div class="row on"><i></i>Story</div>
+            <div class="row"><i></i>Scenes</div>
+            <div class="row"><i></i>Voice</div>
+            <div class="row"><i></i>Video</div>
+            <div class="row"><i></i>Shorts &amp; thumbnails</div>
+            <div class="row"><i></i>Activity</div>
+          </div>
+          <div class="mock-main">
+            <div class="mock-h"><b>The Second Hour</b><span class="pill">local-deterministic</span></div>
+            <div class="stats">
+              <div class="stat"><u>Scenes</u><b>6</b></div>
+              <div class="stat"><u>Runtime</u><b>4:58</b></div>
+              <div class="stat"><u>Words</u><b>505</b></div>
+              <div class="stat"><u>Quality</u><b>78</b></div>
+            </div>
+            <div class="scene">
+              <div class="thumb"></div>
+              <div><p>Cold open</p><small>The lights were already on when she arrived.</small><div class="bar"><i style="width:100%"></i></div></div>
+              <div class="chips"><span class="chip">narrated</span><span class="chip">16:9</span></div>
+            </div>
+            <div class="scene">
+              <div class="thumb"></div>
+              <div><p>First disturbance</p><small>The chair had been turned to face the wall.</small><div class="bar"><i style="width:64%"></i></div></div>
+              <div class="chips"><span class="chip">rendering</span></div>
+            </div>
+            <div class="scene">
+              <div class="thumb"></div>
+              <div><p>Isolation</p><small>Help was a thing that existed elsewhere.</small><div class="bar"><i style="width:22%"></i></div></div>
+              <div class="chips"><span class="chip">queued</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="faint" style="margin-top:12px;font-size:12px">Interface mockup drawn from the shipped design system — colours, spacing and components are the real ones.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>How a production is made</h2>
+      <div class="steps">
+        <div class="step"><div class="n">01</div><div><h3>Describe it</h3><p>A setting, a couple of characters, a genre, a runtime. The engine writes an original story to a word budget — no API key required, because the built-in engine runs offline.</p></div></div>
+        <div class="step"><div class="n">02</div><div><h3>Edit what it wrote</h3><p>Every section can be rebuilt on its own. Saving snapshots a version, so an edit is never destructive and any version can be restored.</p></div></div>
+        <div class="step"><div class="n">03</div><div><h3>Check it</h3><p>Continuity checks flag repeated sentences, missing characters and POV drift. Quality scoring measures length, rhythm, sensory density and dialogue balance — heuristics, stated as heuristics.</p></div></div>
+        <div class="step"><div class="n">04</div><div><h3>Narrate and visualise</h3><p>Jobs are queued, not run inside a request. Narration is chunked and concatenated with consistent voice settings; images are generated per scene from the prompt.</p></div></div>
+        <div class="step"><div class="n">05</div><div><h3>Render</h3><p>FFmpeg assembles images, narration, subtitles and music into an MP4 at 1080p or vertical 9:16. A 360p draft tier exists for quick previews before the master.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="alt" id="status">
+    <div class="wrap">
+      <h2>Honest status</h2>
+      <p class="sub">A production platform is only useful if it tells you which engine produced what. Every asset
+        records its provider, and a fallback is reported rather than disguised.</p>
+      <table>
+        <thead><tr><th>Capability</th><th>State</th></tr></thead>
+        <tbody>
+          <tr><td>Accounts, sessions, CSRF, rate limits</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>PostgreSQL schema, migrations, row level security</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>Story generation, 12 genres, 1–90 minutes</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>Editing, version history, section regeneration</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>Narration — built-in preview voice</td><td><span class="tag part">preview quality</span></td></tr>
+          <tr><td>Images — procedural placeholder art</td><td><span class="tag part">placeholder</span></td></tr>
+          <tr><td>Video render, 16:9 and 9:16, subtitles</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>Shorts extraction, thumbnails</td><td><span class="tag ok">working</span></td></tr>
+          <tr><td>Music library with licence tracking</td><td><span class="tag part">catalogue empty by design</span></td></tr>
+          <tr><td>Payments and billing</td><td><span class="tag no">not enabled</span></td></tr>
+          <tr><td>Team accounts and sharing</td><td><span class="tag no">not built</span></td></tr>
+        </tbody>
+      </table>
+      <div class="notice">Production narration needs a TTS provider and production visuals need an image model. Without
+        them the pipeline still runs end to end — but the output says “preview” and “placeholder”, in the database
+        and on screen.</div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <h2>Run it yourself</h2>
+      <p class="sub">Node 20+, Python 3.12+, PostgreSQL and FFmpeg. No API keys are needed to exercise the whole
+        pipeline; add a provider when you want production-grade narration or art.</p>
+<pre><span class="c"># web app</span>
+cp .env.example .env.local          <span class="c"># set DATABASE_URL</span>
+npm install &amp;&amp; npm run db:migrate
+npm run dev
+
+<span class="c"># media worker (second terminal)</span>
+python3 -m pip install -r worker/requirements.txt
+python3 worker/main.py
+
+<span class="c"># first administrator</span>
+npx tsx scripts/create-admin.ts you@example.com "a-long-password"</pre>
+      <div class="grid g2" style="margin-top:26px">
+        <div class="card"><h3>Portable by design</h3><p>Plain SQL migrations, no proprietary database features. Postgres anywhere: local, Docker, Neon, Supabase, RDS. Storage on disk, S3-compatible or Supabase.</p></div>
+        <div class="card"><h3>Tested, not asserted</h3><p>Unit, integration against real PostgreSQL with RLS isolation, media tests that render an actual MP4, and an end-to-end API run covering the full journey.</p></div>
+      </div>
+      <div class="cta" style="margin-top:28px">
+        <a class="btn btn-primary" href="https://github.com/bibekch003/horror.in" target="_blank" rel="noopener">Clone the repository</a>
+        <a class="btn btn-ghost" href="https://github.com/bibekch003/horror.in/blob/main/docs/DEPLOYMENT.md" target="_blank" rel="noopener">Deployment guide</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <p>HORRIFY AI — provider-independent storytelling and production.</p>
+    <p>
+      <a href="https://github.com/bibekch003/horror.in" target="_blank" rel="noopener">Source</a> ·
+      <a href="https://github.com/bibekch003/horror.in/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a> ·
+      <a href="https://github.com/bibekch003/horror.in/blob/main/docs/SECURITY.md" target="_blank" rel="noopener">Security</a> ·
+      <a href="https://github.com/bibekch003/horror.in/blob/main/DEVELOPMENT_STATUS.md" target="_blank" rel="noopener">Status</a>
+    </p>
+  </div>
+</footer>
+</body>
+</html>
