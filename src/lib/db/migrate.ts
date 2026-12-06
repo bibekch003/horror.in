@@ -16,6 +16,8 @@ export async function runMigrations(databaseUrl: string, dir = path.join(process
   const applied: string[] = [];
   const skipped: string[] = [];
   try {
+    // A stable advisory key: several instances may boot at the same time.
+    await client.query("SELECT pg_advisory_lock(48202931)");
     await client.query(
       "CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
     );
@@ -39,6 +41,11 @@ export async function runMigrations(databaseUrl: string, dir = path.join(process
       }
     }
   } finally {
+    try {
+      await client.query("SELECT pg_advisory_unlock(48202931)");
+    } catch {
+      /* connection already gone */
+    }
     await client.end();
   }
   return { applied, skipped };
