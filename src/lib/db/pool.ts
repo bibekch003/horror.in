@@ -15,10 +15,13 @@ export function pool(): Pool {
     const url = env().DATABASE_URL;
     global.__horrifyPool = new Pool({
       connectionString: url,
-      max: Number(process.env.PG_POOL_MAX ?? 10),
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 10_000,
+      // Serverless hosts multiply instances, so keep the per-instance pool small;
+      // use a pooled connection string (PgBouncer/Neon pooler) for real traffic.
+      max: Number(process.env.PG_POOL_MAX ?? 5),
+      idleTimeoutMillis: 20_000,
+      connectionTimeoutMillis: 8_000,
       statement_timeout: 20_000,
+      keepAlive: true,
       application_name: "horrify-web",
     });
     global.__horrifyPool.on("error", (err) => {
