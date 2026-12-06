@@ -1,6 +1,6 @@
 {
   "name": "horrify-ai",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "description": "HORRIFY AI \u2014 provider-independent AI storytelling and cinematic production platform",
   "engines": {
@@ -19,7 +19,8 @@
     "test:integration": "python3 scripts/with-embedded-db.py -- npx vitest run --config vitest.config.ts tests/integration",
     "test:e2e": "playwright test",
     "verify": "npm run typecheck && npm run lint && npm run test:unit",
-    "worker": "python3 worker/main.py"
+    "worker": "python3 worker/main.py",
+    "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.750.0",
