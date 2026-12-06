@@ -223,7 +223,7 @@
     ctx.drawImage(source, sx, sy, sw, sh, 0, 0, w, h);
 
     if (subtitle) {
-      var fs = Math.round(h * 0.036);
+      var fs = Math.round(h * 0.031);
       ctx.font = "600 " + fs + "px ui-sans-serif, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "bottom";
