@@ -4,6 +4,7 @@ import { getSession, requestMeta, safeEqual, type Session, type SessionUser } fr
 import { env, isProduction } from "@/lib/env";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { audit } from "@/lib/security/audit";
+import { friendlyDbError } from "@/lib/db/errors";
 
 export class HttpError extends Error {
   constructor(
@@ -57,6 +58,14 @@ export function route<Ctx>(fn: (req: Request, ctx: Ctx) => Promise<Response>) {
             },
           },
           { status: 422 },
+        );
+      }
+      const dbError = friendlyDbError(err);
+      if (dbError) {
+        console.error(JSON.stringify({ level: "error", msg: "database error", code: (err as { code?: string }).code, error: (err as Error).message }));
+        return NextResponse.json(
+          { ok: false, error: { code: dbError.code, message: dbError.message } },
+          { status: dbError.status },
         );
       }
       const message = (err as Error)?.message ?? "Unknown error";
