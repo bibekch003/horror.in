@@ -50,6 +50,8 @@ const schema = z.object({
 
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(2),
   RATE_LIMIT_DISABLED: bool(false),
+  /** Set to "0" to stop the server from applying migrations at boot. */
+  MIGRATE_ON_BOOT: z.string().optional(),
 });
 
 export type Env = z.infer<typeof schema>;
