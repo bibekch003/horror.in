@@ -87,10 +87,19 @@
   }
 
   function synthSegment(phones, params, rand) {
-    var out = [];
+    // Preallocated buffer: pushing into a plain array then concatenating was
+    // O(n^2) and made a one-minute clip take twenty seconds.
+    var capacity = 0;
+    for (var q = 0; q < phones.length; q++) {
+      if (VOWELS[phones[q]]) capacity += Math.round(SR * (0.135 / Math.max(0.5, params.speed))) + 1;
+      else if (CONSONANTS[phones[q]]) capacity += Math.round(SR * (CONSONANTS[phones[q]][4] / 1000) / Math.max(0.5, params.speed)) + 1;
+    }
+    capacity += phones.length * Math.round(SR * 0.012) + 16;
+    var out = new Float32Array(capacity);
+    var write = 0;
     var phase = 0, declination = 0;
     var f0 = Math.max(60, params.f0 * params.pitch);
-    var silence = new Array(Math.round(SR * 0.012)).fill(0);
+    var gapSamples = Math.round(SR * 0.012);
 
     for (var p = 0; p < phones.length; p++) {
       var phone = phones[p], dur, voiced, f1, f2, f3, noiseMix;
@@ -134,14 +143,14 @@
         if (useThird) {
           var y3 = r3.g * src + r3.a1 * r3.y1 + r3.a2 * r3.y2;
           r3.y2 = r3.y1; r3.y1 = y3;
-          out.push(y1 + y2 * 0.6 + y3 * 0.25);
+          out[write++] = y1 + y2 * 0.6 + y3 * 0.25;
         } else {
-          out.push(y1 + y2 * 0.5);
+          out[write++] = y1 + y2 * 0.5;
         }
       }
-      if (p < phones.length - 1) out = out.concat(silence);
+      if (p < phones.length - 1) write += gapSamples; // already zeroed
     }
-    return out;
+    return write === out.length ? out : out.subarray(0, write);
   }
 
   function synthesise(text, opts) {
@@ -153,12 +162,12 @@
       breathiness: typeof opts.breathiness === "number" ? opts.breathiness : 0.25
     };
     var rand = mulberry32(1234);
-    var samples = [];
+    var chunks = [];
     var words = text.replace(/\n/g, " . ").split(" ");
 
     for (var i = 0; i < words.length; i++) {
       var token = words[i].trim();
-      if (!token) { pushSilence(samples, 0.06); continue; }
+      if (!token) { chunks.push(silenceChunk(0.06)); continue; }
 
       var trailing = "";
       while (token && ",.;:!?—-\"'".indexOf(token[token.length - 1]) !== -1) {
@@ -167,18 +176,27 @@
       }
       var leading = "";
       while (token && "\"'—(".indexOf(token[0]) !== -1) { leading += token[0]; token = token.slice(1); }
-      if (leading) pushSilence(samples, 0.02);
-      if (token) samples = samples.concat(synthSegment(wordToPhonemes(token), params, rand));
+      if (leading) chunks.push(silenceChunk(0.02));
+      if (token) chunks.push(synthSegment(wordToPhonemes(token), params, rand));
 
       if (trailing) {
-        if (".!?".indexOf(trailing[0]) !== -1) pushSilence(samples, 0.36);
-        else if (",;:".indexOf(trailing[0]) !== -1) pushSilence(samples, 0.18);
-        else pushSilence(samples, 0.06);
+        if (".!?".indexOf(trailing[0]) !== -1) chunks.push(silenceChunk(0.36));
+        else if (",;:".indexOf(trailing[0]) !== -1) chunks.push(silenceChunk(0.18));
+        else chunks.push(silenceChunk(0.06));
       } else {
-        pushSilence(samples, 0.03);
+        chunks.push(silenceChunk(0.03));
       }
     }
-    if (!samples.length) pushSilence(samples, 0.2);
+    if (!chunks.length) chunks.push(silenceChunk(0.2));
+
+    var length = 0;
+    for (var c = 0; c < chunks.length; c++) length += chunks[c].length;
+    var samples = new Float32Array(length);
+    var offset = 0;
+    for (var c2 = 0; c2 < chunks.length; c2++) {
+      samples.set(chunks[c2], offset);
+      offset += chunks[c2].length;
+    }
 
     var fade = Math.round(SR * 0.01);
     for (var f = 0; f < Math.min(fade, samples.length); f++) {
@@ -187,7 +205,10 @@
     }
 
     var peak = 0;
-    for (var s = 0; s < samples.length; s++) peak = Math.max(peak, Math.abs(samples[s]));
+    for (var s = 0; s < samples.length; s++) {
+      var a = samples[s] < 0 ? -samples[s] : samples[s];
+      if (a > peak) peak = a;
+    }
     var scale = peak > 0 ? 26000 / peak : 0;
 
     var pcm = new Int16Array(samples.length);
@@ -197,9 +218,11 @@
     return { pcm: pcm, sampleRate: SR, seconds: samples.length / SR };
   }
 
-  function pushSilence(arr, seconds) {
+  var silenceCache = {};
+  function silenceChunk(seconds) {
     var n = Math.round(SR * seconds);
-    for (var i = 0; i < n; i++) arr.push(0);
+    if (!silenceCache[n]) silenceCache[n] = new Float32Array(n);
+    return silenceCache[n];
   }
 
   function toWav(pcm, sampleRate) {
