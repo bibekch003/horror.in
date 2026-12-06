@@ -38,6 +38,25 @@ Consequences, stated plainly:
 - Local file storage is fine locally; for anything remote, use S3-compatible storage so the web app and
   worker see the same objects.
 
+## First deploy: the four things that break
+
+A fresh deployment fails in one of four ways. Each is now self-diagnosing — open `/api/health` and it names the cause.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| "Something went wrong" on sign-in | Schema missing (migrations never ran) | Automatic since 0.8.1 (`MIGRATE_ON_BOOT` defaults on). Otherwise `npm run db:migrate`. |
+| Every page slow, then 500 | Database paused (free tier) or unreachable | Wake it, or use an always-on plan; `DATABASE_URL` must include `?sslmode=require` for most hosts |
+| Uploads vanish after redeploy | Local storage on a serverless host | `STORAGE_DRIVER=s3` (R2/B2/S3) or `supabase` |
+| Jobs stay "pending" forever | No media worker running | Deploy `worker/Dockerfile` as a background worker — it cannot run on serverless |
+
+Run the checklist anywhere the app runs:
+
+```bash
+npm run doctor        # env, database, migrations, queue, storage, ffmpeg
+```
+
+`GET /api/health` returns `200` with `ready: true` when the database and schema are usable, and `503` with a `fix` hint per failing check otherwise.
+
 ## Profile B — production
 
 ```bash
