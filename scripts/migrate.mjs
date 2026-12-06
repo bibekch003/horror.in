@@ -23,6 +23,7 @@ const client = new pg.Client({ connectionString: url, application_name: "horrify
 await client.connect();
 let applied = 0;
 try {
+  await client.query("SELECT pg_advisory_lock(48202931)");
   await client.query(
     "CREATE TABLE IF NOT EXISTS schema_migrations (id text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
   );
@@ -45,5 +46,10 @@ try {
   }
   console.log(applied === 0 ? `No pending migrations (${done.size} already applied).` : `Applied ${applied} migration(s).`);
 } finally {
+  try {
+    await client.query("SELECT pg_advisory_unlock(48202931)");
+  } catch {
+    /* connection already closed */
+  }
   await client.end();
 }
