@@ -1,0 +1,22 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { AuthForm } from "@/components/auth/auth-form";
+
+export const metadata: Metadata = { title: "Create account" };
+
+export default async function RegisterPage() {
+  const session = await getSession();
+  if (session) redirect("/dashboard");
+  return (
+    <div>
+      <h1 className="font-display text-2xl font-semibold">Create your studio</h1>
+      <p className="mt-1.5 text-[13px] text-content-muted">
+        Free creator plan — 60 generation credits, no card required.
+      </p>
+      <div className="mt-7">
+        <AuthForm mode="register" />
+      </div>
+    </div>
+  );
+}
