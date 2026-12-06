@@ -201,6 +201,7 @@
             <select id="audioMode">
               <option value="imported">Imported narration</option>
               <option value="narration">Preview voice (robotic)</option>
+              <option value="system">System voice (record live)</option>
               <option value="silent">Silent</option>
             </select>
           </label>
@@ -542,6 +543,9 @@
     var W = format === "short" ? 1080 : 1920;
     var H = format === "short" ? 1920 : 1080;
     var audioMode = $("audioMode").value;
+    if (audioMode === "system") {
+      return renderSystemVoice(W, H, format);
+    }
     var wantAudio = audioMode !== "silent";
     if (audioMode === "imported" && !state.imported) {
       $("renderStatus").textContent = "No narration imported yet — import a file, or choose the preview voice.";
@@ -648,7 +652,150 @@
     }
   });
 
-  $("cancelRender").addEventListener("click", function () { state.cancel = true; });
+  /**
+   * Records the video while the browser speaks each scene, capturing the tab's
+   * own audio. speechSynthesis cannot be routed into WebAudio or encoded
+   * directly, so the only way to keep the natural system voice in the file is
+   * to record it as it plays. That makes this path real time.
+   */
+  async function renderSystemVoice(W, H, format) {
+    if (!window.speechSynthesis) {
+      $("renderStatus").textContent = "This browser has no speech synthesis.";
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+      $("renderStatus").textContent = "This browser cannot capture tab audio. Use Chrome or Edge.";
+      return;
+    }
+
+    var errorBox = $("pane-video").querySelector(".err");
+    if (errorBox) errorBox.remove();
+
+    var display = null;
+    try {
+      display = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: true,
+        preferCurrentTab: true,
+        selfBrowserSurface: "include",
+      });
+    } catch (err) {
+      $("renderStatus").textContent = "Tab capture was cancelled — nothing recorded.";
+      return;
+    }
+
+    var audioTrack = display.getAudioTracks()[0];
+    display.getVideoTracks().forEach(function (t) { t.stop(); });
+    if (!audioTrack) {
+      $("renderStatus").textContent = "No audio was shared. Re-run and tick “Share tab audio”.";
+      return;
+    }
+
+    var canvas = document.createElement("canvas");
+    canvas.width = W; canvas.height = H;
+    canvas.style.cssText = "position:fixed;left:-10000px;top:0;width:1px;height:1px";
+    document.body.appendChild(canvas);
+
+    var stream = new MediaStream([].concat(canvas.captureStream(30).getVideoTracks(), [audioTrack]));
+    var mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].filter(function (m) {
+      return typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m);
+    })[0];
+    if (!mime) {
+      $("renderStatus").textContent = "This browser cannot record video.";
+      audioTrack.stop(); canvas.remove();
+      return;
+    }
+
+    var recorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4_500_000 });
+    var chunks = [];
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    var stopped = new Promise(function (r) { recorder.onstop = r; });
+
+    state.recording = true;
+    state.cancel = false;
+    $("render").disabled = true;
+    $("cancelRender").hidden = false;
+    $("progressWrap").hidden = false;
+    $("progress").style.width = "0%";
+    $("videoWrap").hidden = true;
+    $("renderStatus").textContent = "Recording live — keep this tab visible.";
+
+    var v = VOICES.filter(function (x) { return x.id === $("voice").value; })[0] || VOICES[0];
+    var total = state.scenes.length;
+    var startedAt = Date.now();
+
+    recorder.start(500);
+
+    // Draw frames continuously for the whole take.
+    var drawing = true;
+    var current = { index: 0, progress: 0 };
+    (function paint() {
+      if (!drawing) return;
+      var scene = state.scenes[current.index] || state.scenes[0];
+      var art = state.art[current.index] || state.art[0];
+      if (scene && art) {
+        Art.drawFrame(canvas, art, Math.min(1, current.progress), subtitleAt(scene, current.progress));
+      }
+      requestAnimationFrame(paint);
+    })();
+
+    for (var i = 0; i < state.scenes.length; i++) {
+      if (state.cancel) break;
+      current.index = i;
+      current.progress = 0;
+      $("renderStatus").textContent = "Recording scene " + (i + 1) + " / " + total + " — keep this tab visible.";
+      $("progress").style.width = ((i / total) * 100).toFixed(1) + "%";
+      await speakScene(state.scenes[i].narration, v, function (f) { current.progress = f; });
+    }
+
+    drawing = false;
+    await new Promise(function (r) { setTimeout(r, 250); });
+    recorder.stop();
+    await stopped;
+    audioTrack.stop();
+    canvas.remove();
+    state.recording = false;
+    $("render").disabled = false;
+    $("cancelRender").hidden = true;
+
+    if (state.cancel) {
+      $("renderStatus").textContent = "Cancelled. Nothing was saved.";
+      $("progressWrap").hidden = true;
+      return;
+    }
+
+    var blob = new Blob(chunks, { type: mime });
+    var url = URL.createObjectURL(blob);
+    $("player").src = url;
+    $("dlVideo").href = url;
+    $("dlVideo").download = slug(state.story.title) + "-" + format + ".webm";
+    var seconds = (Date.now() - startedAt) / 1000;
+    $("videoMeta").textContent = (blob.size / 1024 / 1024).toFixed(1) + " MB · " + mmss(seconds) + " · " + W + "×" + H + " · WebM";
+    $("videoWrap").hidden = false;
+    $("progress").style.width = "100%";
+    $("renderStatus").textContent = "Ready";
+  }
+
+  /** Speaks one scene and resolves when the utterance ends. */
+  function speakScene(text, voice, onProgress) {
+    return new Promise(function (resolve) {
+      if (!window.speechSynthesis) { resolve(); return; }
+      var u = new SpeechSynthesisUtterance(text);
+      u.rate = voice.speed || 0.95;
+      u.pitch = voice.pitch || 0.85;
+      var estimate = Math.max(2, text.length / 14);
+      var startedAt = Date.now();
+      var ticker = setInterval(function () {
+        if (onProgress) onProgress(Math.min(0.98, (Date.now() - startedAt) / 1000 / estimate));
+      }, 100);
+      var finish = function () { clearInterval(ticker); if (onProgress) onProgress(1); resolve(); };
+      u.onend = finish;
+      u.onerror = finish;
+      window.speechSynthesis.speak(u);
+    });
+  }
+
+  $("cancelRender").addEventListener("click", function () { state.cancel = true; if (window.speechSynthesis) window.speechSynthesis.cancel(); });
 
   /* -------------------------------------------------------------- downloads */
   $("dlStory").addEventListener("click", function () {
