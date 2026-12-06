@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import { AuthForm } from "@/components/auth/auth-form";
+import { SetupBanner } from "@/components/setup-banner";
 
 export const metadata: Metadata = { title: "Create account" };
 
@@ -14,6 +15,7 @@ export default async function RegisterPage() {
       <p className="mt-1.5 text-[13px] text-content-muted">
         Free creator plan — 60 generation credits, no card required.
       </p>
+      <SetupBanner />
       <div className="mt-7">
         <AuthForm mode="register" />
       </div>
