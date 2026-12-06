@@ -377,8 +377,19 @@
     return { gender: v.gender, speed: v.speed, pitch: v.pitch, breathiness: v.breathiness };
   }
 
-  $("makeNarration").addEventListener("click", function () {
-    if (!state.scenes) return;
+  function speak(text, rate, pitch) {
+    if (!window.speechSynthesis) return false;
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.rate = rate || 0.95;
+    u.pitch = pitch || 0.85;
+    window.speechSynthesis.speak(u);
+    return true;
+  }
+
+  /** Synthesises every scene. Returns a promise so the renderer can await it. */
+  async function generateNarration() {
+    if (!state.scenes) return false;
     var btn = $("makeNarration");
     btn.disabled = true;
     $("voiceStatus").textContent = "Synthesising…";
@@ -386,29 +397,32 @@
     state.clips = [];
     var opts = voiceSettings();
 
-    // Yield between scenes so the UI can paint.
-    var i = 0;
-    function next() {
-      if (i >= state.scenes.length) {
-        $("voiceStatus").textContent = "Done — " + state.clips.length + " clips";
-        $("playAll").disabled = false;
-        btn.disabled = false;
-        return;
-      }
-      var scene = state.scenes[i];
-      setTimeout(function () {
+    try {
+      for (var i = 0; i < state.scenes.length; i++) {
+        var scene = state.scenes[i];
+        $("voiceStatus").textContent = "Synthesising scene " + (i + 1) + " / " + state.scenes.length + "…";
+        await new Promise(function (r) { setTimeout(r, 0); });
         var t0 = performance.now();
         var clip = A.synthesise(scene.narration, opts);
         var wav = A.toWav(clip.pcm, clip.sampleRate);
         var blob = new Blob([wav], { type: "audio/wav" });
         state.clips.push({ blob: blob, seconds: clip.seconds, index: i });
         addClipRow(i, scene, blob, clip.seconds, Math.round(performance.now() - t0));
-        i++;
-        next();
-      }, 0);
+      }
+      $("voiceStatus").textContent = "Done — " + state.clips.length + " clips · " + mmss(state.clips.reduce(function (a, c) { return a + c.seconds; }, 0));
+      $("playAll").disabled = false;
+      $("stopAll").disabled = false;
+      btn.disabled = false;
+      return true;
+    } catch (err) {
+      $("voiceStatus").textContent = "";
+      $("clips").innerHTML = '<div class="err"><b>Narration failed.</b> ' + esc(err && err.message ? err.message : String(err)) + "</div>";
+      btn.disabled = false;
+      return false;
     }
-    next();
-  });
+  }
+
+  $("makeNarration").addEventListener("click", function () { generateNarration(); });
 
   function addClipRow(i, scene, blob, seconds, ms) {
     var row = document.createElement("div");
@@ -422,38 +436,38 @@
     right.style.alignItems = "center";
     var audio = document.createElement("audio");
     audio.controls = true; audio.preload = "none"; audio.src = url; audio.style.width = "180px";
+    var listen = document.createElement("button");
+    listen.className = "btn btn-ghost btn-sm";
+    listen.textContent = "Listen";
+    listen.title = "Read this scene with your system voice";
+    listen.addEventListener("click", function () {
+      var v = VOICES.filter(function (x) { return x.id === $("voice").value; })[0] || VOICES[0];
+      if (!speak(scene.narration, v.speed, v.pitch)) {
+        $("voiceStatus").textContent = "This browser has no speech synthesis.";
+      }
+    });
     var dl = document.createElement("button");
     dl.className = "btn btn-ghost btn-sm";
     dl.textContent = "WAV";
     dl.addEventListener("click", function () {
       download(blob, slug(state.story.title) + "-scene-" + String(i + 1).padStart(2, "0") + ".wav");
     });
-    right.appendChild(audio); right.appendChild(dl);
+    right.appendChild(audio); right.appendChild(listen); right.appendChild(dl);
     row.appendChild(right);
     $("clips").appendChild(row);
   }
 
   $("playAll").addEventListener("click", function () {
-    if (!state.clips.length) return;
-    stopAll();
-    var audio = new Audio();
-    var idx = 0;
-    state.playing = audio;
-    $("stopAll").disabled = false;
-    function playNext() {
-      if (idx >= state.clips.length) { $("stopAll").disabled = true; $("playAll").disabled = false; return; }
-      audio.src = URL.createObjectURL(state.clips[idx].blob);
-      audio.onended = function () { idx++; playNext(); };
-      audio.play();
+    if (!state.story) return;
+    var v = VOICES.filter(function (x) { return x.id === $("voice").value; })[0] || VOICES[0];
+    if (!speak(state.story.body.replace(/^##.*$/gm, "").replace(/\n+/g, " "), v.speed, v.pitch)) {
+      $("voiceStatus").textContent = "This browser has no speech synthesis.";
     }
-    playNext();
   });
-
-  function stopAll() {
-    if (state.playing) { state.playing.pause(); state.playing = null; }
+  $("stopAll").addEventListener("click", function () {
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     $("stopAll").disabled = true;
-  }
-  $("stopAll").addEventListener("click", stopAll);
+  });
 
   /* ----------------------------------------------------------------- video */
   function resetVideo() {
@@ -482,16 +496,19 @@
   $("render").addEventListener("click", async function () {
     if (!state.scenes) return;
     if (state.recording) return;
+    try {
 
     var format = $("format").value;
     var W = format === "short" ? 1080 : 1920;
     var H = format === "short" ? 1920 : 1080;
-    var withAudio = $("audioMode").value === "narration" && state.clips.length > 0;
+    var wantAudio = $("audioMode").value === "narration";
 
-    if ($("audioMode").value === "narration" && state.clips.length === 0) {
-      $("renderStatus").textContent = "Generate narration first, or switch audio to Silent.";
-      return;
+    if (wantAudio && state.clips.length === 0) {
+      $("renderStatus").textContent = "Synthesising narration first…";
+      var ok = await generateNarration();
+      if (!ok) { $("renderStatus").textContent = "Narration failed — switch audio to Silent to render anyway."; return; }
     }
+    var withAudio = wantAudio && state.clips.length > 0;
     if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) {
       $("renderStatus").textContent = "This browser cannot record canvas video. Try Chrome, Edge or Firefox on desktop.";
       return;
@@ -600,6 +617,19 @@
     $("videoWrap").hidden = false;
     $("progress").style.width = "100%";
     $("renderStatus").textContent = "Ready";
+    } catch (err) {
+      state.recording = false;
+      $("render").disabled = false;
+      $("cancelRender").hidden = true;
+      $("renderStatus").textContent = "";
+      $("videoWrap").hidden = true;
+      var box = document.createElement("div");
+      box.className = "err";
+      box.style.marginTop = "10px";
+      box.textContent = "Render failed: " + (err && err.message ? err.message : String(err)) + ". Try a shorter runtime or a different browser.";
+      $("pane-video").appendChild(box);
+      console.error(err);
+    }
   });
 
   $("cancelRender").addEventListener("click", function () { state.cancel = true; });
