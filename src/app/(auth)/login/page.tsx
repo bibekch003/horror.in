@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { getSession } from "@/lib/auth/session";
+import { AuthForm } from "@/components/auth/auth-form";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+export default async function LoginPage() {
+  const session = await getSession();
+  if (session) redirect("/dashboard");
+  return (
+    <div>
+      <h1 className="font-display text-2xl font-semibold">Sign in</h1>
+      <p className="mt-1.5 text-[13px] text-content-muted">Continue your productions.</p>
+      <div className="mt-7">
+        <AuthForm mode="login" />
+      </div>
+    </div>
+  );
+}
