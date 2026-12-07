@@ -13,7 +13,8 @@ missing. What produced each asset is recorded in the database and shown in the U
 
 | Area | Status |
 | --- | --- |
-| Account creation, login, sessions, CSRF, rate limits | Working, tested |
+| Use without an account (anonymous private workspace per browser) | Working, tested |
+| Account creation, login, sessions, CSRF, rate limits | Working, available when `REQUIRE_AUTH=1` |
 | PostgreSQL schema + Row Level Security + migrations | Working, tested against real PostgreSQL |
 | Project + story generation (12 genres, 1–90 min, perspective/mood/pacing/dialogue/ending controls) | Working |
 | Story editing, per-section regeneration, version history + restore | Working, tested |
@@ -50,6 +51,18 @@ npx tsx scripts/create-admin.ts you@example.com "a-long-password"
 
 No API keys are required to run the full pipeline end to end. Without them you get the built-in story
 engine, the preview voice and placeholder artwork — all clearly labelled.
+
+### Sign-in is optional
+
+By default there is no login wall: the first visit creates an **anonymous workspace** — a real user row
+flagged `is_guest`, private to that browser — and drops you straight into the dashboard. Every ownership
+check, RLS policy and asset key works exactly as it does for a registered account, so two visitors never
+see each other's projects.
+
+- Want a different workspace? **Start a fresh workspace** in the sidebar.
+- Want accounts back? Set `REQUIRE_AUTH=1`. `/login` and `/register` are untouched and become the entry
+  point again.
+- Guest rows are cheap; `pruneEmptyGuests()` in `src/lib/auth/guest.ts` removes guests with no projects.
 
 ## Scripts
 
