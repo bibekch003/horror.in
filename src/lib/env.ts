@@ -60,10 +60,22 @@ export type Env = z.infer<typeof schema>;
 
 let cached: Env | null = null;
 
+const BUILD_PLACEHOLDER_DB = "postgresql://build:build@127.0.0.1:5432/build";
+
 export function env(): Env {
   if (cached) return cached;
   const parsed = schema.safeParse(process.env);
   if (!parsed.success) {
+    // `next build` prerenders some routes, and runtime-only secrets such as
+    // DATABASE_URL are absent there by design. Fall back to placeholders during
+    // the build instead of failing it; the same values are rejected at runtime.
+    if (isBuildPhase()) {
+      cached = schema.parse({
+        ...process.env,
+        DATABASE_URL: process.env.DATABASE_URL ?? BUILD_PLACEHOLDER_DB,
+      });
+      return cached;
+    }
     const detail = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
     throw new Error(`Invalid environment configuration — ${detail}`);
   }
