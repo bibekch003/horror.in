@@ -14,6 +14,7 @@ export interface SessionUser {
   plan: string;
   creditBalance: number;
   displayName: string;
+  isGuest: boolean;
 }
 
 export interface Session {
@@ -76,9 +77,10 @@ export async function getSession(): Promise<{ session: Session; user: SessionUse
     plan: string;
     credit_balance: number;
     display_name: string | null;
+    is_guest: boolean;
   }>(
     `SELECT s.id, s.user_id, s.csrf_token, s.expires_at,
-            u.email, u.role, u.status, u.plan, u.credit_balance,
+            u.email, u.role, u.status, u.plan, u.credit_balance, u.is_guest,
             p.display_name
        FROM sessions s
        JOIN users u ON u.id = s.user_id
@@ -103,6 +105,7 @@ export async function getSession(): Promise<{ session: Session; user: SessionUse
       plan: row.plan,
       creditBalance: row.credit_balance,
       displayName: row.display_name ?? row.email.split("@")[0] ?? "Creator",
+      isGuest: row.is_guest ?? false,
     },
   };
 }
