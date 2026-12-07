@@ -6,6 +6,7 @@ import { AuthForm } from "@/components/auth/auth-form";
 import { SetupBanner } from "@/components/setup-banner";
 
 export const metadata: Metadata = { title: "Sign in" };
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
   if (guestModeEnabled()) redirect("/dashboard");
