@@ -3,6 +3,17 @@
 Security here is a set of controls that are implemented **and tested**, plus an explicit list of what
 is not covered. Nothing in this document claims the system is "secure"; it states what was built.
 
+## Anonymous workspaces
+
+When `REQUIRE_AUTH` is unset (the default), the first visit creates a guest account and a normal session.
+The guest is a real row in `users` with `is_guest = true`, so every control below still applies: ownership
+checks, RLS policies, asset key ownership and rate limits. Two visitors never share a workspace.
+
+Trade-offs, stated plainly: a guest cannot recover their workspace from another device (the cookie is the
+only key), guests are created per browser and rate-limited per IP (25/hour), and a public deployment will
+accumulate guest rows. Set `REQUIRE_AUTH=1` to put the sign-in wall back — the auth code paths are
+unchanged and still tested.
+
 ## Authentication and sessions
 
 - Passwords hashed with scrypt (N=2^15, r=8, p=1, 64-byte key, 16-byte random salt), stored as
