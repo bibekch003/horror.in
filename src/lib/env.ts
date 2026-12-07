@@ -52,6 +52,8 @@ const schema = z.object({
   RATE_LIMIT_DISABLED: bool(false),
   /** Set to "0" to stop the server from applying migrations at boot. */
   MIGRATE_ON_BOOT: z.string().optional(),
+  /** Set to "1" to require sign-in again (guest workspaces are disabled). */
+  REQUIRE_AUTH: bool(false),
 });
 
 export type Env = z.infer<typeof schema>;
