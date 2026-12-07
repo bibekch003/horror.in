@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
+import { guestModeEnabled } from "@/lib/auth/guest";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SetupBanner } from "@/components/setup-banner";
 
 export const metadata: Metadata = { title: "Create account" };
 
 export default async function RegisterPage() {
+  if (guestModeEnabled()) redirect("/dashboard");
   const session = await getSession();
   if (session) redirect("/dashboard");
   return (
