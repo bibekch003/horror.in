@@ -16,7 +16,12 @@ import { rateLimit } from "@/lib/security/rate-limit";
  * Turning login back on is one environment variable: REQUIRE_AUTH=1.
  */
 export function guestModeEnabled(): boolean {
-  return !env().REQUIRE_AUTH;
+  try {
+    return !env().REQUIRE_AUTH;
+  } catch {
+    // Unreadable configuration: prefer open access over a crashing page.
+    return true;
+  }
 }
 
 export async function hasSessionCookie(): Promise<boolean> {
