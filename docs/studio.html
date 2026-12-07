@@ -25,7 +25,7 @@
     --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
+  html{scroll-behavior:smooth;scroll-padding-top:74px}
   body{margin:0;background:var(--ink);color:var(--content);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
   a{color:inherit}
   h1,h2,h3{margin:0;letter-spacing:-.02em;line-height:1.2}
@@ -44,8 +44,8 @@
   .nav .right a{font-size:12.5px;color:var(--muted);padding:10px 11px;border-radius:7px;text-decoration:none}
   .nav .right a:hover{color:var(--content);background:var(--panel-raised)}
 
-  .hero{padding:38px 0 22px;border-bottom:1px solid var(--line);background:radial-gradient(700px 220px at 12% -30%,rgba(194,69,61,.16),transparent 70%)}
-  .hero h1{font-size:clamp(1.6rem,3.4vw,2.5rem);font-weight:650;max-width:22ch}
+  .hero{padding:46px 0 24px;border-bottom:1px solid var(--line);background:radial-gradient(700px 220px at 12% -30%,rgba(194,69,61,.16),transparent 70%)}
+  .hero h1{font-size:clamp(1.55rem,3.2vw,2.4rem);font-weight:650;max-width:24ch;margin:0}
   .hero h1 em{font-style:normal;color:var(--ember)}
   .hero p.lede{margin-top:10px;max-width:62ch;color:var(--muted);font-size:14.5px}
   .hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px;align-items:center}
@@ -93,8 +93,13 @@
   .tab[aria-selected="true"]{color:var(--content);border-bottom-color:var(--ember)}
   .tab:focus-visible{outline:2px solid var(--ember-bright);outline-offset:-4px}
   .tab:disabled{opacity:.4;cursor:not-allowed}
-  .pane{padding:16px;min-height:420px}
+  .pane{padding:16px}
   .pane[hidden]{display:none}
+  .pane-hint{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px;width:100%;max-width:640px;text-align:left}
+  .pane-hint div{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel-sunken)}
+  .pane-hint b{display:block;font-size:11.5px;color:var(--content);margin-bottom:2px}
+  .pane-hint span{font-size:11px;color:var(--faint);line-height:1.5}
+  @media (max-width:640px){ .pane-hint{grid-template-columns:1fr} }
 
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
   .stat{background:var(--panel-sunken);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -124,7 +129,7 @@
   .progress i{display:block;height:100%;width:0;background:var(--ember);transition:width .2s linear}
   video{width:100%;border-radius:10px;background:#000;display:block}
 
-  .empty{border:1px dashed var(--line-strong);border-radius:10px;padding:34px 18px;text-align:center;color:var(--muted);font-size:13px}
+  .empty{border:1px dashed var(--line-strong);border-radius:10px;padding:26px 18px;text-align:center;color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:180px}
   .empty b{display:block;color:var(--content);font-size:13.5px;margin-bottom:6px}
   .note{font-size:11.5px;color:var(--faint);line-height:1.6}
   .warn{border:1px solid rgba(201,162,39,.4);background:rgba(201,162,39,.07);color:#EBD98A;border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.55}
@@ -154,7 +159,7 @@
     <p class="lede">No account, no upload, no server. Describe a setting and get a script, scene plan, voiceover and video in minutes.</p>
     <div class="hero-actions">
       <button class="btn btn-ghost" id="surprise" type="button">Surprise me</button>
-      <a class="btn btn-ghost" href="#brief">Start from scratch</a>
+      <button class="btn btn-ghost" id="resetBrief" type="button">Start from scratch</button>
     </div>
     <details class="sample">
       <summary>See a sample of the output</summary>
@@ -230,14 +235,10 @@
             </label>
             <label class="f"><span>Model</span>
               <select id="aiModel">
-                <option value="gemini-2.5-flash">gemini-2.5-flash — free tier</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash — free tier, fastest</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash — free tier, balanced</option>
+                <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite — free tier, fastest</option>
                 <option value="gemini-2.5-pro">gemini-2.5-pro — free tier, best prose</option>
-                <option value="gemini-4-carbon" disabled>gemini-4-carbon — needs billing</option>
               </select>
-            </label>
-            <label style="display:flex;gap:9px;align-items:center;font-size:12px;margin-bottom:8px;min-height:44px">
-              <input type="checkbox" id="aiBilling" /> I have billing enabled (unlocks gemini-4-carbon)
             </label>
             <label style="display:flex;gap:9px;align-items:center;font-size:12px;margin-bottom:8px;min-height:44px">
               <input type="checkbox" id="aiRemember" /> Remember this key on this device
@@ -264,7 +265,15 @@
       </div>
 
       <div class="pane" id="pane-story" role="tabpanel" aria-labelledby="tab-story" tabindex="0">
-        <div class="empty" id="storyEmpty"><b>Pick a genre and press Write my horror story.</b>Your script appears here.</div>
+        <div class="empty" id="storyEmpty">
+          <b>Pick a genre and press Write my horror story.</b>
+          <span>Your script appears here.</span>
+          <div class="pane-hint">
+            <div><b>1 · Brief</b><span>Genre, runtime and one concrete setting.</span></div>
+            <div><b>2 · Story</b><span>A titled script in 4–8 sections, editable.</span></div>
+            <div><b>3 · Produce</b><span>Narration, scene board and a rendered video.</span></div>
+          </div>
+        </div>
         <div id="storyWrap" hidden>
           <dl class="stats" id="statsWrap">
             <div class="stat"><dt>Words</dt><dd id="sWords">0</dd></div>
@@ -346,6 +355,11 @@
 <script>
 function boot() {
   "use strict";
+  // Browsers restore scroll position on reload, which can hide the hero.
+  try {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+    if (typeof window.scrollTo === "function") window.scrollTo(0, 0);
+  } catch (e) { /* not fatal */ }
   var $ = function (id) { return document.getElementById(id); };
   var E = window.HORRIFY, A = window.HorrifyAudio, Art = window.HorrifyArt;
 
@@ -392,6 +406,25 @@ function boot() {
     { genre: "mystery", duration: "10", setting: "a hotel that has been closed for eleven years", theme: "everyone remembers the night differently", mood: "procedural calm", ending: "costly_escape", pacing: "measured", suspense: 3, dialogue: 4 },
     { genre: "crime_fiction", duration: "5", setting: "a warehouse on the wrong side of the river", theme: "the last favour you owe", mood: "cold patience", ending: "twist", pacing: "relentless", suspense: 4, dialogue: 5 }
   ];
+  var DEFAULTS = { genre: "psychological_horror", duration: "5", setting: "a rented flat above a shuttered shop", characters: "", theme: "", mood: "quiet dread", ending: "ambiguous", pacing: "slow_burn", suspense: "4", dialogue: "3" };
+  $("resetBrief").addEventListener("click", function () {
+    $("genre").value = DEFAULTS.genre;
+    $("duration").value = DEFAULTS.duration;
+    $("setting").value = DEFAULTS.setting;
+    $("characters").value = DEFAULTS.characters;
+    $("theme").value = DEFAULTS.theme;
+    $("mood").value = DEFAULTS.mood;
+    $("ending").value = DEFAULTS.ending;
+    $("pacing").value = DEFAULTS.pacing;
+    $("suspense").value = DEFAULTS.suspense;
+    $("dialogue").value = DEFAULTS.dialogue;
+    $("suspenseV").textContent = DEFAULTS.suspense;
+    $("dialogueV").textContent = DEFAULTS.dialogue;
+    $("status").textContent = "Brief reset. Your AI settings are untouched.";
+    document.getElementById("brief").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("genre").focus({ preventScroll: true });
+  });
+
   $("surprise").addEventListener("click", function () {
     var p = PRESETS[Math.floor(Math.random() * PRESETS.length)];
     $("genre").value = p.genre;
@@ -480,17 +513,15 @@ function boot() {
       $("aiKey").value = localStorage.getItem("horrify_ai_key") || "";
       $("aiRemember").checked = true;
     }
-    $("aiOn").checked = localStorage.getItem("horrify_ai_on") === "1";
+    var haveKey = Boolean($("aiKey").value.trim());
+    var haveProxy = Boolean(($("aiProxy") && $("aiProxy").value.trim()));
+    var savedOn = localStorage.getItem("horrify_ai_on") === "1";
+    // Never leave the toggle on when there is nothing to call.
+    $("aiOn").checked = savedOn && (haveKey || haveProxy);
     $("aiBilling").checked = localStorage.getItem("horrify_ai_billing") === "1";
   } catch (e) { /* private mode */ }
 
-  function applyBillingGate() {
-    var carbon = $("aiModel").querySelector('option[value="gemini-4-carbon"]');
-    if (!carbon) return;
-    carbon.disabled = !$("aiBilling").checked;
-    if (carbon.disabled && $("aiModel").value === "gemini-4-carbon") $("aiModel").value = "gemini-2.5-flash";
-  }
-  applyBillingGate();
+  function applyBillingGate() { /* no billing-only models remain */ }
 
   function proxyUrl() {
     return ($("aiProxy") && $("aiProxy").value.trim()) || "";
@@ -515,18 +546,34 @@ function boot() {
       localStorage.setItem("horrify_ai_billing", $("aiBilling").checked ? "1" : "0");
     } catch (e) { /* ignore */ }
   }
-  ["aiKey", "aiModel", "aiOn", "aiRemember", "aiBilling", "aiProxy"].forEach(function (id) {
-    $(id).addEventListener("change", function () { applyBillingGate(); saveAiPrefs(); });
+  function syncAiToggle() {
+    var hasCredential = Boolean($("aiKey").value.trim()) || Boolean($("aiProxy") && $("aiProxy").value.trim());
+    if (!hasCredential) $("aiOn").checked = false;
+    else if ($("aiKey").value.trim().length > 10 || ($("aiProxy") && $("aiProxy").value.trim())) {
+      // A usable credential just arrived: offer the mode rather than hide it.
+      if (!$("aiOn").checked && !localStorage.getItem("horrify_ai_on")) $("aiOn").checked = true;
+    }
+    $("aiOn").disabled = !hasCredential;
+  }
+  ["aiKey", "aiProxy"].forEach(function (id) {
+    $(id).addEventListener("input", syncAiToggle);
+    $(id).addEventListener("change", syncAiToggle);
   });
+  ["aiModel", "aiOn", "aiRemember"].forEach(function (id) {
+    $(id).addEventListener("change", function () { saveAiPrefs(); });
+  });
+  syncAiToggle();
   $("aiClear").addEventListener("click", function () {
     $("aiKey").value = "";
     $("aiOn").checked = false;
+    $("aiRemember").checked = false;
     try {
       localStorage.removeItem("horrify_ai_key");
       localStorage.removeItem("horrify_ai_remember");
-      localStorage.setItem("horrify_ai_on", "0");
+      localStorage.removeItem("horrify_ai_on");
     } catch (e) { /* ignore */ }
-    $("aiKeyNote").textContent = "Key cleared from this browser.";
+    syncAiToggle();
+    $("aiKeyNote").textContent = "Key cleared from this browser and from memory.";
   });
 
   async function writeWithGemini(brief, seed) {
@@ -626,11 +673,22 @@ function boot() {
         return writeWithGemini(brief, seed)
           .then(function (ai) { finishGeneration(ai, t0); })
           .catch(function (err) {
-            $("status").textContent = "";
-            $("storyEmpty").hidden = false;
-            $("storyEmpty").innerHTML = "<b>Gemini failed.</b> " + esc(err && err.message ? err.message : err) +
-              "<br /><br />Check the key at aistudio.google.com, or untick “Write stories with Gemini” to use the built-in engine.";
-            btn.disabled = false;
+            // Fall back to the built-in engine rather than leaving the user
+            // with an error and no story.
+            var message = err && err.message ? err.message : String(err);
+            var fallback;
+            try {
+              fallback = E.runDemo(brief, seed + "-fallback");
+            } catch (e2) {
+              $("status").textContent = "";
+              $("storyEmpty").hidden = false;
+              $("storyEmpty").innerHTML = "<b>Could not generate a story.</b> " + esc(message);
+              btn.disabled = false;
+              return;
+            }
+            finishGeneration(fallback, t0);
+            $("status").textContent = "Gemini failed — used the built-in engine instead. " + message;
+            notice("Gemini could not be reached: " + message + " The story below was written by the built-in engine.");
           });
       }
       result = E.runDemo(brief, seed);
@@ -642,6 +700,27 @@ function boot() {
     } finally {
       btn.disabled = false;
     }
+  }
+
+  /** Shows a notice above the workspace output; used when a provider fails. */
+  function notice(text) {
+    var host = $("pane-story");
+    var existing = host.querySelector(".notice");
+    if (existing) existing.remove();
+    var box = document.createElement("div");
+    box.className = "notice";
+    box.setAttribute("role", "status");
+    box.style.cssText = "border:1px solid rgba(201,162,39,.4);background:rgba(201,162,39,.07);color:#EBD98A;border-radius:8px;padding:9px 11px;font-size:12px;margin-bottom:12px;display:flex;gap:10px;justify-content:space-between;align-items:flex-start";
+    var span = document.createElement("span");
+    span.textContent = text;
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn btn-ghost btn-sm";
+    close.textContent = "Dismiss";
+    close.addEventListener("click", function () { box.remove(); });
+    box.appendChild(span);
+    box.appendChild(close);
+    host.insertBefore(box, host.firstChild);
   }
 
   function finishGeneration(result, t0) {
@@ -840,6 +919,10 @@ function boot() {
 
   $("playAll").addEventListener("click", function () {
     if (!state.story) return;
+    if (!window.speechSynthesis) {
+      $("voiceStatus").textContent = "This browser has no speech synthesis. Use Generate narration for the draft voice, or import a file.";
+      return;
+    }
     var v = VOICES.filter(function (x) { return x.id === $("voice").value; })[0] || VOICES[0];
     if (!speak(state.story.body.replace(/^##.*$/gm, "").replace(/\n+/g, " "), v.speed, v.pitch)) {
       $("voiceStatus").textContent = "This browser has no speech synthesis.";
@@ -1017,7 +1100,11 @@ function boot() {
    */
   async function renderSystemVoice(W, H, format) {
     if (!window.speechSynthesis) {
-      $("renderStatus").textContent = "This browser has no speech synthesis.";
+      $("renderStatus").textContent = "This browser has no speech synthesis, so the device voice cannot be recorded. Use an imported narration file instead.";
+      return;
+    }
+    if (!window.isSecureContext) {
+      $("renderStatus").textContent = "Recording needs a secure page (https). Reload over https and try again.";
       return;
     }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
@@ -1044,7 +1131,7 @@ function boot() {
     var audioTrack = display.getAudioTracks()[0];
     display.getVideoTracks().forEach(function (t) { t.stop(); });
     if (!audioTrack) {
-      $("renderStatus").textContent = "No audio was shared. Re-run and tick “Share tab audio”.";
+      $("renderStatus").textContent = "No audio was shared. Browsers do not let a page record its own speech synthesis directly, so this mode captures the tab's audio: re-run and tick “Share tab audio” in the picker.";
       return;
     }
 
