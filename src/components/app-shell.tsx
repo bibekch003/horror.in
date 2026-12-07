@@ -27,6 +27,7 @@ export interface ShellUser {
   role: "user" | "admin";
   plan: string;
   creditBalance: number;
+  isGuest?: boolean;
 }
 
 const NAV = [
@@ -65,7 +66,7 @@ export function AppShell({
         headers: { "x-csrf-token": csrfToken },
       });
       if (!res.ok) throw new Error("Sign out failed");
-      router.push("/login");
+      router.push(user.isGuest ? "/dashboard" : "/login");
       router.refresh();
     } catch {
       toast.push({ tone: "error", title: "Could not sign out", description: "Please try again." });
@@ -139,15 +140,19 @@ export function AppShell({
 
           <div className="absolute inset-x-0 bottom-0 border-t border-line p-3">
             <div className="mb-2 rounded-lg border border-line bg-panel px-3 py-2">
-              <p className="truncate text-[13px] font-medium text-content">{user.displayName}</p>
-              <p className="truncate text-2xs text-content-faint">{user.email}</p>
+              <p className="truncate text-[13px] font-medium text-content">
+                {user.isGuest ? "Guest workspace" : user.displayName}
+              </p>
+              <p className="truncate text-2xs text-content-faint">
+                {user.isGuest ? "Private to this browser" : user.email}
+              </p>
               <div className="mt-2 flex items-center justify-between text-2xs">
                 <span className="uppercase tracking-[0.1em] text-content-faint">{user.plan}</span>
                 <span className="tabular-nums text-content-muted">{user.creditBalance} credits</span>
               </div>
             </div>
             <Button variant="ghost" size="sm" className="w-full justify-start" onClick={logout} loading={busy}>
-              <LogOut size={14} aria-hidden /> Sign out
+              <LogOut size={14} aria-hidden /> {user.isGuest ? "Start a fresh workspace" : "Sign out"}
             </Button>
           </div>
         </aside>
