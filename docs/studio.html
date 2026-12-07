@@ -335,12 +335,12 @@
   </div>
 </main>
 
-<script src="engine.js" defer></script>
-<script src="lib/audio.js" defer></script>
-<script src="lib/art.js" defer></script>
-<script src="lib/recorder.js" defer></script>
-<script defer>
-(function () {
+<script src="engine.js"></script>
+<script src="lib/audio.js"></script>
+<script src="lib/art.js"></script>
+<script src="lib/recorder.js"></script>
+<script>
+function boot() {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var E = window.HORRIFY, A = window.HorrifyAudio, Art = window.HorrifyArt;
@@ -1197,6 +1197,31 @@
   // Nothing is generated on load. The page shows an empty state until the
   // creator presses Generate — no surprise story with default values.
   showTab("story");
+}
+
+/* The page needs its four libraries before it can do anything. If they are
+   still loading (or blocked), wait for them instead of failing silently. */
+(function startWhenReady() {
+  var needed = ["HORRIFY", "HorrifyAudio", "HorrifyArt"];
+  function ready() { return needed.every(function (n) { return typeof window[n] !== "undefined"; }); }
+  function fail(reason) {
+    var box = document.getElementById("storyEmpty");
+    if (box) {
+      box.innerHTML = "<b>The studio could not start.</b>" + reason +
+        "<br><br>Reload the page. If it keeps happening, the script files are blocked — " +
+        "check that engine.js and lib/*.js load (open the browser console for details).";
+    }
+  }
+  if (ready()) { boot(); return; }
+  var tries = 0;
+  var timer = setInterval(function () {
+    tries++;
+    if (ready()) { clearInterval(timer); boot(); return; }
+    if (tries > 40) { clearInterval(timer); fail("Its libraries did not load."); }
+  }, 100);
+  window.addEventListener("error", function (e) {
+    if (e && e.target && e.target.tagName === "SCRIPT") fail("A script failed to load: " + (e.target.src || "unknown") + ".");
+  }, true);
 })();
 </script>
 </body>
