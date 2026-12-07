@@ -1,0 +1,10 @@
+name = "horrify-gemini-proxy"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGIN = "https://bibekch003.github.io"
+
+# The key itself is a secret, never a variable:
+#   npx wrangler secret put GEMINI_API_KEY
+# or add it in the Cloudflare dashboard under Settings -> Variables.
