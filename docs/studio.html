@@ -131,6 +131,10 @@
           <textarea id="setting" rows="2" maxlength="160" placeholder="e.g. a lighthouse on the last night of the season">a rented flat above a shuttered shop</textarea>
           <span class="hint">One concrete place beats a general mood. Every scene draws its visual prompt from this.</span>
         </label>
+        <label class="f"><span>Core idea (optional)</span>
+          <input type="text" id="theme" value="" maxlength="140" placeholder="e.g. a woman who cannot trust her own memory" />
+          <span class="hint">The engine builds the story around this. With Gemini on, this is the theme it writes to.</span>
+        </label>
         <label class="f"><span>Characters</span>
           <input type="text" id="characters" value="" maxlength="400" placeholder="Leave blank to let the engine choose" />
           <span class="hint">Comma separated. The first name is the protagonist.</span>
@@ -315,6 +319,7 @@
       setting: $("setting").value.trim() || "an old building with too many doors",
       characters: $("characters").value,
       mood: $("mood").value.trim() || "quiet dread",
+      theme: ($("theme") && $("theme").value.trim()) || "",
       suspenseLevel: Number($("suspense").value),
       pacing: $("pacing").value,
       dialogueIntensity: Number($("dialogue").value),
@@ -348,16 +353,42 @@
   async function writeWithGemini(brief, seed) {
     var key = $("aiKey").value.trim();
     var model = $("aiModel").value.trim() || "gemini-2.0-flash";
-    var prompt =
-      "You are a horror fiction writer. Write an ORIGINAL short story for narration.\n" +
-      "Genre: " + brief.genre + ". Target length: about " + (brief.durationMinutes * 150) + " words.\n" +
-      "Setting: " + brief.setting + ". Mood: " + brief.mood + ".\n" +
-      (brief.characters ? "Characters: " + brief.characters + ".\n" : "Invent characters with names from anywhere in the world.\n") +
-      "Perspective: " + brief.perspective + ". Pacing: " + brief.pacing + ". Ending: " + brief.ending + ".\n" +
-      "Rules: original prose only, no clichés, concrete sensory detail, one clear through-line, " +
-      "no repeated sentences, and the plot must actually resolve.\n" +
-      "Return JSON only: {\"title\": string, \"logline\": string, \"sections\": [{\"title\": string, \"narration\": string}]} " +
-      "with 4 to 8 sections, each 2 to 4 paragraphs.";
+    var words = brief.durationMinutes * 150;
+    var prompt = [
+      "You are a literary horror writer. Write an ORIGINAL psychological horror story for spoken narration.",
+      "",
+      "CRAFT RULES — follow all of them:",
+      "1. Open with emotional stake, not threat. Give the listener someone to care about: grief, loneliness,",
+      "   the need to protect someone, or the fear of losing their mind. Fear needs attachment first.",
+      "2. Corrupt a safe, familiar place with one detail that is slightly wrong — a smile held a beat too long,",
+      "   a hallway that is shorter than it was, a familiar voice saying something out of character.",
+      "3. Withhold the threat. Suspense comes from knowing something is wrong for longer than is comfortable,",
+      "   not from revealing it. Give a partial answer, then withdraw it.",
+      "4. Attack agency and memory. The protagonist should doubt their own perception; the people around them",
+      "   should be calm and consistent in a way that is worse than hostility.",
+      "5. No gore, no jump scares, no monsters with faces. The horror is internal: paranoia, guilt, unreliable",
+      "   perception, the fear of losing control.",
+      "6. Concrete sensory detail — temperature, smell, sound, the weight of objects. Specific, never generic.",
+      "7. Rhythm: ordinary passages in longer sentences; as panic rises, shorten sentences and use silence.",
+      "8. The ending must resolve the through-line and leave one thing unresolved. No explaining the supernatural.",
+      "",
+      "SETTING: " + brief.setting,
+      "GENRE: " + brief.genre,
+      "MOOD: " + brief.mood,
+      "PERSPECTIVE: " + brief.perspective,
+      "PACING: " + brief.pacing,
+      "ENDING TYPE: " + brief.ending,
+      brief.theme ? "CORE IDEA: " + brief.theme : "CORE IDEA: choose something specific and human, not a generic haunting.",
+      brief.characters
+        ? "CHARACTERS: " + brief.characters + " (use exactly these names)."
+        : "CHARACTERS: invent two or three. Use names from anywhere in the world — not only Indian, not only English.",
+      "",
+      "LENGTH: about " + words + " words of narration in total.",
+      "Do not repeat a sentence. Do not use the words 'dread', 'eerie' or 'chilling' as description — dramatise instead.",
+      "",
+      'Return JSON only: {"title": string, "logline": string, "sections": [{"title": string, "narration": string}]}',
+      "with 4 to 8 sections, each 2 to 4 paragraphs.",
+    ].join("\n");
 
     var res = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) +
