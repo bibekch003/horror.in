@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Clapperboard, Image as ImageIcon, Mic2, Music4, Scissors, ShieldCheck, Sparkles } from "lucide-react";
 import { getSession } from "@/lib/auth/session";
+import { guestModeEnabled } from "@/lib/auth/guest";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,8 @@ const PIPELINE = [
 
 export default async function LandingPage() {
   const session = await getSession();
-  const primaryHref = session ? "/dashboard" : "/register";
+  const openAccess = guestModeEnabled();
+  const primaryHref = session ? "/dashboard" : openAccess ? "/dashboard" : "/register";
 
   return (
     <div className="min-h-dvh bg-ink">
@@ -35,10 +37,10 @@ export default async function LandingPage() {
               Status
             </a>
             <Link
-              href={session ? "/dashboard" : "/login"}
+              href={primaryHref}
               className="ml-1 rounded-lg border border-line px-3 py-1.5 text-content hover:bg-panel-raised"
             >
-              {session ? "Dashboard" : "Sign in"}
+              {session || openAccess ? "Open studio" : "Sign in"}
             </Link>
           </nav>
         </div>
@@ -71,7 +73,7 @@ export default async function LandingPage() {
                 href={primaryHref}
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-ember px-5 text-[15px] font-medium text-white transition-colors hover:bg-ember-bright"
               >
-                Start a production <ArrowRight size={16} aria-hidden />
+                {openAccess ? "Start creating — no sign-up" : "Start a production"} <ArrowRight size={16} aria-hidden />
               </Link>
               <Link
                 href="#honest"
