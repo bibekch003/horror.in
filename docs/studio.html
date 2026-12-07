@@ -224,6 +224,10 @@
               <input type="password" id="aiKey" placeholder="AIza…" autocomplete="off" aria-describedby="aiKeyNote" />
               <span class="hint" id="aiKeyNote">Your key stays in this browser.</span>
             </label>
+            <label class="f"><span>Proxy URL (optional)</span>
+              <input type="text" id="aiProxy" placeholder="https://horrify-gemini-proxy.you.workers.dev" autocomplete="off" aria-describedby="aiProxyNote" />
+              <span class="hint" id="aiProxyNote">Run the proxy in <code>proxy/</code> and the key never touches this page. Leave empty to use a key typed above.</span>
+            </label>
             <label class="f"><span>Model</span>
               <select id="aiModel">
                 <option value="gemini-2.5-flash">gemini-2.5-flash — free tier</option>
@@ -470,6 +474,8 @@ function boot() {
   try {
     var savedModel = localStorage.getItem("horrify_ai_model") || "gemini-2.5-flash";
     if ($("aiModel").querySelector('option[value="' + savedModel + '"]')) $("aiModel").value = savedModel;
+    var savedProxy = localStorage.getItem("horrify_ai_proxy") || "";
+    if (savedProxy && $("aiProxy")) $("aiProxy").value = savedProxy;
     if (localStorage.getItem("horrify_ai_remember") === "1") {
       $("aiKey").value = localStorage.getItem("horrify_ai_key") || "";
       $("aiRemember").checked = true;
@@ -486,8 +492,12 @@ function boot() {
   }
   applyBillingGate();
 
+  function proxyUrl() {
+    return ($("aiProxy") && $("aiProxy").value.trim()) || "";
+  }
   function aiEnabled() {
-    return $("aiOn").checked && $("aiKey").value.trim().length > 10;
+    if (!$("aiOn").checked) return false;
+    return Boolean(proxyUrl()) || $("aiKey").value.trim().length > 10;
   }
 
   function saveAiPrefs() {
@@ -500,11 +510,12 @@ function boot() {
         localStorage.removeItem("horrify_ai_remember");
       }
       localStorage.setItem("horrify_ai_model", $("aiModel").value);
+      if ($("aiProxy")) localStorage.setItem("horrify_ai_proxy", $("aiProxy").value.trim());
       localStorage.setItem("horrify_ai_on", $("aiOn").checked ? "1" : "0");
       localStorage.setItem("horrify_ai_billing", $("aiBilling").checked ? "1" : "0");
     } catch (e) { /* ignore */ }
   }
-  ["aiKey", "aiModel", "aiOn", "aiRemember", "aiBilling"].forEach(function (id) {
+  ["aiKey", "aiModel", "aiOn", "aiRemember", "aiBilling", "aiProxy"].forEach(function (id) {
     $(id).addEventListener("change", function () { applyBillingGate(); saveAiPrefs(); });
   });
   $("aiClear").addEventListener("click", function () {
@@ -520,7 +531,8 @@ function boot() {
 
   async function writeWithGemini(brief, seed) {
     var key = $("aiKey").value.trim();
-    var model = $("aiModel").value.trim() || "gemini-2.0-flash";
+    var model = $("aiModel").value || "gemini-2.5-flash";
+    if (!key && !proxyUrl()) throw new Error("Add a Gemini key, or a proxy URL, in Quick draft mode.");
     var words = brief.durationMinutes * 150;
     var prompt = [
       "You are a literary horror writer. Write an ORIGINAL psychological horror story for spoken narration.",
@@ -558,17 +570,25 @@ function boot() {
       "with 4 to 8 sections, each 2 to 4 paragraphs.",
     ].join("\n");
 
-    var res = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 1.0, responseMimeType: "application/json" },
-        }),
-      },
-    );
+    var payload = JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 1.0, responseMimeType: "application/json" },
+    });
+    var proxy = proxyUrl();
+    var res = proxy
+      ? await fetch(proxy + (proxy.indexOf("?") === -1 ? "?" : "&") + "model=" + encodeURIComponent(model), {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: payload,
+        })
+      : await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent",
+          {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": key },
+            body: payload,
+          },
+        );
     if (!res.ok) {
       var detail = await res.text();
       var message;
