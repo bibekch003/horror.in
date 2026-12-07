@@ -118,15 +118,23 @@
     <form class="panel" id="brief" onsubmit="return false">
       <div class="panel-head"><h2>Production brief</h2></div>
       <div class="panel-body">
-        <label class="f"><span>Genre</span><select id="genre"></select></label>
+        <label class="f"><span>Genre</span><select id="genre"></select>
+          <span class="hint">Changes the plot shape, not just the words — a mystery and a folk horror are built differently.</span>
+        </label>
         <div class="row2">
-          <label class="f"><span>Runtime</span><select id="duration"></select></label>
+          <label class="f"><span>Runtime</span><select id="duration"></select>
+            <span class="hint">Narration length at ~150 words a minute.</span>
+          </label>
           <label class="f"><span>Perspective</span><select id="perspective"></select></label>
         </div>
         <label class="f"><span>Setting</span>
-          <textarea id="setting" rows="2" maxlength="160">a rented flat above a shuttered shop</textarea>
+          <textarea id="setting" rows="2" maxlength="160" placeholder="e.g. a lighthouse on the last night of the season">a rented flat above a shuttered shop</textarea>
+          <span class="hint">One concrete place beats a general mood. Every scene draws its visual prompt from this.</span>
         </label>
-        <label class="f"><span>Characters</span><input type="text" id="characters" value="Mira, Arun" maxlength="400" /></label>
+        <label class="f"><span>Characters</span>
+          <input type="text" id="characters" value="" maxlength="400" placeholder="Leave blank to let the engine choose" />
+          <span class="hint">Comma separated. The first name is the protagonist.</span>
+        </label>
         <div class="row2">
           <label class="f"><span>Mood</span><input type="text" id="mood" value="quiet dread" maxlength="80" /></label>
           <label class="f"><span>Ending</span><select id="ending"></select></label>
@@ -137,6 +145,19 @@
         </div>
         <label class="f"><span>Dialogue <b id="dv">3</b></span><input type="range" id="dialogue" min="0" max="5" value="3" oninput="document.getElementById('dv').textContent=this.value" /></label>
         <label class="f"><span>Narrator</span><select id="voice"></select></label>
+        <details style="margin-bottom:10px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:var(--panel-sunken)">
+          <summary style="font-size:12px;cursor:pointer;color:var(--content)">Use a real AI model (optional)</summary>
+          <p class="hint" style="margin:7px 0 8px">The built-in engine writes from templates, so the prose is generic. Paste a Google AI Studio key and stories are written by Gemini instead. The key stays in this browser only.</p>
+          <label class="f" style="margin-bottom:7px"><span>Gemini API key</span>
+            <input type="password" id="aiKey" placeholder="AIza…" autocomplete="off" />
+          </label>
+          <label class="f" style="margin-bottom:7px"><span>Model</span>
+            <input type="text" id="aiModel" value="gemini-2.0-flash" />
+          </label>
+          <label style="display:flex;gap:7px;align-items:center;font-size:12px">
+            <input type="checkbox" id="aiOn" /> Write stories with Gemini
+          </label>
+        </details>
         <button class="btn btn-primary" id="generate">Generate production</button>
         <p class="hint" id="status" style="margin-top:7px">&nbsp;</p>
       </div>
@@ -199,10 +220,10 @@
           </label>
           <label class="f" style="margin:0"><span>Audio</span>
             <select id="audioMode">
-              <option value="imported">Imported narration</option>
-              <option value="narration">Preview voice (robotic)</option>
-              <option value="system">System voice (record live)</option>
-              <option value="silent">Silent</option>
+              <option value="system">System voice — the one you hear on Listen</option>
+              <option value="imported">Imported narration file</option>
+              <option value="narration">Preview voice (robotic, for testing)</option>
+              <option value="silent">Silent — visuals and subtitles only</option>
             </select>
           </label>
         </div>
@@ -302,23 +323,90 @@
     };
   }
 
+  // ---- optional Gemini story writer -------------------------------------
+  try {
+    $("aiKey").value = localStorage.getItem("horrify_ai_key") || "";
+    $("aiModel").value = localStorage.getItem("horrify_ai_model") || "gemini-2.0-flash";
+    $("aiOn").checked = localStorage.getItem("horrify_ai_on") === "1";
+  } catch (e) { /* private mode */ }
+
+  function aiEnabled() {
+    return $("aiOn").checked && $("aiKey").value.trim().length > 10;
+  }
+
+  function saveAiPrefs() {
+    try {
+      localStorage.setItem("horrify_ai_key", $("aiKey").value.trim());
+      localStorage.setItem("horrify_ai_model", $("aiModel").value.trim());
+      localStorage.setItem("horrify_ai_on", $("aiOn").checked ? "1" : "0");
+    } catch (e) { /* ignore */ }
+  }
+  ["aiKey", "aiModel", "aiOn"].forEach(function (id) {
+    $(id).addEventListener("change", saveAiPrefs);
+  });
+
+  async function writeWithGemini(brief, seed) {
+    var key = $("aiKey").value.trim();
+    var model = $("aiModel").value.trim() || "gemini-2.0-flash";
+    var prompt =
+      "You are a horror fiction writer. Write an ORIGINAL short story for narration.\n" +
+      "Genre: " + brief.genre + ". Target length: about " + (brief.durationMinutes * 150) + " words.\n" +
+      "Setting: " + brief.setting + ". Mood: " + brief.mood + ".\n" +
+      (brief.characters ? "Characters: " + brief.characters + ".\n" : "Invent characters with names from anywhere in the world.\n") +
+      "Perspective: " + brief.perspective + ". Pacing: " + brief.pacing + ". Ending: " + brief.ending + ".\n" +
+      "Rules: original prose only, no clichés, concrete sensory detail, one clear through-line, " +
+      "no repeated sentences, and the plot must actually resolve.\n" +
+      "Return JSON only: {\"title\": string, \"logline\": string, \"sections\": [{\"title\": string, \"narration\": string}]} " +
+      "with 4 to 8 sections, each 2 to 4 paragraphs.";
+
+    var res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) +
+        ":generateContent?key=" + encodeURIComponent(key),
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 1.0, responseMimeType: "application/json" },
+        }),
+      },
+    );
+    if (!res.ok) {
+      var detail = await res.text();
+      throw new Error("Gemini returned " + res.status + ": " + detail.slice(0, 160));
+    }
+    var payload = await res.json();
+    var text = payload && payload.candidates && payload.candidates[0] &&
+      payload.candidates[0].content && payload.candidates[0].content.parts &&
+      payload.candidates[0].content.parts[0] && payload.candidates[0].content.parts[0].text;
+    if (!text) throw new Error("Gemini returned an empty response.");
+    var data = JSON.parse(text);
+    if (!data.sections || !data.sections.length) throw new Error("Gemini returned no sections.");
+    return E.assembleAiStory(brief, seed, data);
+  }
+
   function generate(seed) {
     var btn = $("generate");
     btn.disabled = true;
     $("status").textContent = "Writing…";
     try {
       var t0 = performance.now();
-      var result = E.runDemo(readBrief(), seed);
-      state.story = result.story;
-      state.scenes = result.scenes;
-      state.clips = [];
-      $("status").textContent = "Ready in " + Math.round(performance.now() - t0) + " ms";
-      renderStory(result);
-      buildScenes();
-      resetVoice();
-      resetVideo();
-      ["scenes", "voice", "video"].forEach(function (t) { document.querySelector('[data-tab="' + t + '"]').disabled = false; });
-      showTab("story");
+      var brief = readBrief();
+      var result;
+      if (aiEnabled()) {
+        $("status").textContent = "Writing with Gemini…";
+        return writeWithGemini(brief, seed)
+          .then(function (ai) { finishGeneration(ai, t0); })
+          .catch(function (err) {
+            $("status").textContent = "";
+            $("storyEmpty").hidden = false;
+            $("storyEmpty").innerHTML = "<b>Gemini failed.</b> " + esc(err && err.message ? err.message : err) +
+              "<br /><br />Check the key at aistudio.google.com, or untick “Write stories with Gemini” to use the built-in engine.";
+            btn.disabled = false;
+          });
+      }
+      result = E.runDemo(brief, seed);
+      finishGeneration(result, t0);
     } catch (err) {
       $("status").textContent = "";
       $("storyEmpty").hidden = false;
@@ -326,6 +414,20 @@
     } finally {
       btn.disabled = false;
     }
+  }
+
+  function finishGeneration(result, t0) {
+    state.story = result.story;
+    state.scenes = result.scenes;
+    state.clips = [];
+    state.imported = null;
+    $("status").textContent = "Ready in " + Math.round(performance.now() - t0) + " ms · " + result.story.engine;
+    renderStory(result);
+    buildScenes();
+    resetVoice();
+    resetVideo();
+    ["scenes", "voice", "video"].forEach(function (t) { document.querySelector('[data-tab="' + t + '"]').disabled = false; });
+    showTab("story");
   }
 
   function renderStory(result) {
@@ -843,7 +945,9 @@
 
   $("generate").addEventListener("click", function () { generate(String(Date.now())); });
 
-  generate("studio");
+  // Nothing is generated on load. The page shows an empty state until the
+  // creator presses Generate — no surprise story with default values.
+  showTab("story");
 })();
 </script>
 </body>
